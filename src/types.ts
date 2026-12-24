@@ -1,3 +1,5 @@
+import type { StudioBackdropId, StudioLayoutPreset } from './services/studioThemes';
+
 export type ShowMode = 'podcast' | 'news' | 'reportage' | 'sales';
 export type AspectRatio = '16:9' | '9:16';
 export type McEngineMode = 'simli_hd' | 'dual_video' | 'voice_orb';
@@ -47,6 +49,9 @@ export interface StudioConfig {
   tickerText: string;
   mode: ShowMode;
   aspectRatio: AspectRatio;
+  backdropId: StudioBackdropId;
+  customBackdropUrl: string;
+  layoutPreset: StudioLayoutPreset;
   showHostCamera: boolean;
   autoPilotEnabled: boolean;
   autoFillerSeconds: number;

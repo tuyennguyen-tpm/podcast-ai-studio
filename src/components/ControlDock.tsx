@@ -19,6 +19,7 @@ import type {
   StudioConfig,
 } from '../types';
 import { MODE_LABELS } from '../services/studioStorage';
+import { STUDIO_BACKDROPS, STUDIO_LAYOUTS } from '../services/studioThemes';
 
 interface ControlDockProps {
   config: StudioConfig;
@@ -268,6 +269,121 @@ export const ControlDock: React.FC<ControlDockProps> = ({
                   </button>
                 );
               })}
+            </div>
+
+            {/* Bộ chọn Phông nền trường quay đa mẫu */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+              <div className="field-label" style={{ marginBottom: 0 }}>🎨 Chọn mẫu phông nền trường quay (8 mẫu):</div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '7px' }}>
+                {STUDIO_BACKDROPS.map((bg) => {
+                  const active = (config.backdropId || 'news_tv') === bg.id;
+                  return (
+                    <button
+                      key={bg.id}
+                      type="button"
+                      onClick={() => onChange({ backdropId: bg.id })}
+                      style={{
+                        position: 'relative',
+                        height: '58px',
+                        borderRadius: '10px',
+                        border: active ? `2.5px solid ${bg.accentColor}` : '1px solid rgba(148,163,184,0.24)',
+                        backgroundImage:
+                          bg.id === 'custom' && config.customBackdropUrl
+                            ? `linear-gradient(rgba(2,6,23,0.4), rgba(2,6,23,0.6)), url("${config.customBackdropUrl}")`
+                            : bg.backgroundCss,
+                        backgroundSize: 'cover',
+                        backgroundPosition: 'center',
+                        color: '#ffffff',
+                        padding: '6px 8px',
+                        textAlign: 'left',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'space-between',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      <span style={{ fontSize: '0.6rem', fontWeight: 900, opacity: 0.9, letterSpacing: '0.4px' }}>
+                        {active ? '✓ ' : ''}{bg.tag}
+                      </span>
+                      <span style={{ fontSize: '0.72rem', fontWeight: 800, textShadow: '0 1px 4px rgba(0,0,0,0.8)' }}>
+                        {bg.name}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {config.backdropId === 'custom' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', background: '#131b30', padding: '8px', borderRadius: '9px', border: '1px solid rgba(56,189,248,0.3)' }}>
+                  <input
+                    className="studio-input"
+                    placeholder="Dán link ảnh nền (.jpg/.png/.webp)..."
+                    value={config.customBackdropUrl.startsWith('data:') ? '' : config.customBackdropUrl}
+                    onChange={(e) => onChange({ customBackdropUrl: e.target.value })}
+                  />
+                  <label className="studio-btn primary" style={{ fontSize: '0.74rem', padding: '5px 10px' }}>
+                    📤 Tải ảnh nền từ máy tính
+                    <input
+                      type="file"
+                      accept="image/*"
+                      style={{ display: 'none' }}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          const img = new Image();
+                          img.onload = () => {
+                            const maxW = 1280;
+                            const scale = Math.min(1, maxW / (img.width || 1));
+                            const canvas = document.createElement('canvas');
+                            canvas.width = Math.max(1, Math.round(img.width * scale));
+                            canvas.height = Math.max(1, Math.round(img.height * scale));
+                            const ctx = canvas.getContext('2d');
+                            if (ctx) {
+                              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                              onChange({ customBackdropUrl: canvas.toDataURL('image/jpeg', 0.84) });
+                            }
+                          };
+                          img.src = String(reader.result || '');
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
+
+            {/* Bộ chọn Bố cục khung Host & MC */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <div className="field-label" style={{ marginBottom: 0 }}>📐 Bố cục khung Người dẫn &amp; MC:</div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+                {STUDIO_LAYOUTS.map((l) => {
+                  const active = (config.layoutPreset || 'rounded_studio') === l.id;
+                  return (
+                    <button
+                      key={l.id}
+                      type="button"
+                      onClick={() => onChange({ layoutPreset: l.id })}
+                      style={{
+                        textAlign: 'left',
+                        padding: '7px 9px',
+                        borderRadius: '9px',
+                        border: active ? '2px solid #38bdf8' : '1px solid rgba(148,163,184,0.2)',
+                        background: active ? 'rgba(56,189,248,0.16)' : '#131b30',
+                        color: '#f8fafc',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <div style={{ fontSize: '0.73rem', fontWeight: 800 }}>{active ? '✓ ' : ''}{l.label}</div>
+                      <div style={{ fontSize: '0.65rem', color: '#94a3b8', marginTop: '2px' }}>{l.desc}</div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
 
             <div>

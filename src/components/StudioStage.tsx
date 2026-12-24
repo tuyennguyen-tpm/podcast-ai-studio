@@ -2,6 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { Mic, Radio, ShoppingBag, Tv, Video } from 'lucide-react';
 import type { AudienceComment, MediaSegment, ProductItem, StudioConfig } from '../types';
 import { MODE_LABELS } from '../services/studioStorage';
+import { getBackdropTemplate } from '../services/studioThemes';
 
 interface StudioStageProps {
   config: StudioConfig;
@@ -60,12 +61,19 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
   }, [isSpeaking, config.idleVideoUrl, config.speakingVideoUrl]);
 
   const modeMeta = MODE_LABELS[config.mode];
+  const backdrop = getBackdropTemplate(config.backdropId);
+  const accent = backdrop.accentColor || modeMeta.color;
   const isVertical = config.aspectRatio === '9:16';
   const showDualHost = config.showHostCamera && Boolean(hostStream);
   const hasBroll = Boolean(activeSegment?.mediaUrl?.trim());
   const hasIdleVideo = Boolean(config.idleVideoUrl.trim());
   const hasSpeakVideo = Boolean(config.speakingVideoUrl.trim());
   const hasDualVideos = hasIdleVideo || hasSpeakVideo;
+  const layout = config.layoutPreset || 'rounded_studio';
+  const isMcPipLayout = !isVertical && showDualHost && layout === 'mc_focus_pip';
+  const isHostPipLayout = !isVertical && showDualHost && layout === 'host_focus_pip';
+  const isSplitTight = layout === 'split_equal';
+  const isCustomBg = config.backdropId === 'custom' && Boolean(config.customBackdropUrl?.trim());
 
   const isNewsOrReportage = config.mode === 'news' || config.mode === 'reportage';
 
@@ -77,44 +85,80 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
     >
       <audio ref={webrtcAudioRef} autoPlay playsInline style={{ display: 'none' }} />
 
-      {/* Nền trường quay động nhẹ theo từng chế độ chương trình */}
+      {/* Phông nền trường quay đa mẫu (8 mẫu sẵn + ảnh nền riêng) */}
       <div
         style={{
           position: 'absolute',
           inset: 0,
-          background:
-            config.mode === 'news'
-              ? 'radial-gradient(circle at 20% 15%, rgba(220,38,38,0.22), transparent 50%), linear-gradient(160deg, #0b1429 0%, #050914 100%)'
-              : config.mode === 'reportage'
-                ? 'radial-gradient(circle at 80% 15%, rgba(124,58,237,0.26), transparent 50%), linear-gradient(160deg, #0e1026 0%, #04060f 100%)'
-                : config.mode === 'sales'
-                  ? 'radial-gradient(circle at 75% 20%, rgba(234,88,12,0.24), transparent 50%), linear-gradient(160deg, #161124 0%, #050710 100%)'
-                  : 'radial-gradient(circle at 30% 20%, rgba(2,132,199,0.26), transparent 55%), linear-gradient(160deg, #0a162c 0%, #050811 100%)',
+          backgroundImage: isCustomBg
+            ? `linear-gradient(rgba(2,6,23,0.38), rgba(2,6,23,0.52)), url("${config.customBackdropUrl}")`
+            : backdrop.backgroundCss,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
         }}
       />
 
-      {/* Lưới sân khấu: Tự bố trí 2 khung (Host + MC AI) hoặc toàn màn hình MC AI + B-roll */}
+      {/* Lưới sân khấu linh hoạt 4 bố cục (2 khung nổi, Chia đôi 50/50, MC lớn + Host nhỏ, Host lớn + MC nhỏ) */}
       <div
         style={{
           position: 'absolute',
-          inset: isVertical ? '52px 12px 118px 12px' : '54px 18px 104px 18px',
-          display: 'grid',
-          gridTemplateColumns: isVertical ? '1fr' : showDualHost ? '1fr 1fr' : hasBroll ? '1.35fr 1fr' : '1fr',
+          inset: isVertical
+            ? '52px 12px 118px 12px'
+            : isSplitTight
+              ? '52px 12px 98px 12px'
+              : '62px 26px 110px 26px',
+          display: isMcPipLayout || isHostPipLayout ? 'block' : 'grid',
+          gridTemplateColumns:
+            isVertical
+              ? '1fr'
+              : showDualHost
+                ? '1fr 1fr'
+                : hasBroll
+                  ? '1.35fr 1fr'
+                  : '1fr',
           gridTemplateRows: isVertical && (showDualHost || hasBroll) ? '1fr 1fr' : '1fr',
-          gap: '12px',
+          gap: isSplitTight ? '8px' : '18px',
           zIndex: 2,
         }}
       >
         {/* Khung trái (nếu có): Camera Host hoặc Video/Ảnh Phóng sự B-Roll */}
         {showDualHost && (
           <div
-            style={{
-              position: 'relative',
-              borderRadius: '14px',
-              overflow: 'hidden',
-              background: '#020617',
-              border: '1px solid rgba(56,189,248,0.35)',
-            }}
+            style={
+              isMcPipLayout
+                ? {
+                    position: 'absolute',
+                    left: '14px',
+                    bottom: '14px',
+                    width: '26%',
+                    aspectRatio: '16/9',
+                    borderRadius: '14px',
+                    overflow: 'hidden',
+                    background: '#020617',
+                    border: `2px solid ${backdrop.frameBorderColor}`,
+                    boxShadow: '0 10px 28px rgba(0,0,0,0.65)',
+                    zIndex: 8,
+                  }
+                : isHostPipLayout
+                  ? {
+                      position: 'absolute',
+                      inset: 0,
+                      borderRadius: '16px',
+                      overflow: 'hidden',
+                      background: '#020617',
+                      border: `2px solid ${backdrop.frameBorderColor}`,
+                      boxShadow: backdrop.glowCss,
+                      zIndex: 2,
+                    }
+                  : {
+                      position: 'relative',
+                      borderRadius: isSplitTight ? '10px' : '18px',
+                      overflow: 'hidden',
+                      background: '#020617',
+                      border: `2px solid ${backdrop.frameBorderColor}`,
+                      boxShadow: isSplitTight ? 'none' : backdrop.glowCss,
+                    }
+            }
           >
             <video
               ref={hostVideoRef}
@@ -189,16 +233,50 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
 
         {/* Khung MC AI (Simli HD -> 2 Video Nghe/Nói -> Sân khấu sóng âm Studio tự động dự phòng) */}
         <div
-          style={{
-            position: 'relative',
-            borderRadius: '14px',
-            overflow: 'hidden',
-            background: 'radial-gradient(circle at 50% 30%, #1e293b 0%, #020617 100%)',
-            border: isSpeaking ? `2px solid ${modeMeta.color}` : '1px solid rgba(148,163,184,0.28)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
+          style={
+            isMcPipLayout
+              ? {
+                  position: 'absolute',
+                  inset: 0,
+                  borderRadius: '16px',
+                  overflow: 'hidden',
+                  background: 'radial-gradient(circle at 50% 30%, #1e293b 0%, #020617 100%)',
+                  border: isSpeaking ? `2.5px solid ${accent}` : `1.5px solid ${backdrop.frameBorderColor}`,
+                  boxShadow: backdrop.glowCss,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  zIndex: 2,
+                }
+              : isHostPipLayout
+                ? {
+                    position: 'absolute',
+                    right: '14px',
+                    bottom: '14px',
+                    width: '26%',
+                    aspectRatio: '16/9',
+                    borderRadius: '14px',
+                    overflow: 'hidden',
+                    background: 'radial-gradient(circle at 50% 30%, #1e293b 0%, #020617 100%)',
+                    border: isSpeaking ? `2.5px solid ${accent}` : `2px solid ${backdrop.frameBorderColor}`,
+                    boxShadow: '0 10px 28px rgba(0,0,0,0.65)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    zIndex: 8,
+                  }
+                : {
+                    position: 'relative',
+                    borderRadius: isSplitTight ? '10px' : '18px',
+                    overflow: 'hidden',
+                    background: 'radial-gradient(circle at 50% 30%, #1e293b 0%, #020617 100%)',
+                    border: isSpeaking ? `2.5px solid ${accent}` : `2px solid ${backdrop.frameBorderColor}`,
+                    boxShadow: isSplitTight ? 'none' : backdrop.glowCss,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }
+          }
         >
           {/* Lớp 1: Simli HD WebRTC */}
           <video
@@ -548,7 +626,7 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
           bottom: 0,
           height: '28px',
           zIndex: 10,
-          background: modeMeta.color,
+          background: accent,
           display: 'flex',
           alignItems: 'center',
           overflow: 'hidden',
