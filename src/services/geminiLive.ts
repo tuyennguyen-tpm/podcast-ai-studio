@@ -195,11 +195,13 @@ export class StudioGeminiLiveClient {
         : defaultTiers;
 
     let lastError = '';
+    let attempts = 0;
 
     for (const model of candidateModels) {
       if (this.isDisconnecting) return false;
       for (const tier of orderedTiers) {
         if (this.isDisconnecting) return false;
+        attempts += 1;
         this.callbacks.onStateChange?.('connecting', `Đang kết nối AI (${model.replace('gemini-', '').slice(0, 22)} • ${tier})...`);
         try {
           this.session = await this.openSession(ai, model, options, tier);
@@ -212,10 +214,12 @@ export class StudioGeminiLiveClient {
           lastError = err?.message || String(err);
           console.warn(`[StudioGeminiLive] ${model} (${tier}) lỗi:`, lastError);
           if (/API key|403|401|invalid|leaked/i.test(lastError)) break;
+          // Tránh chờ quá lâu nếu mạng đang lỗi — tối đa 6 lần thử (~15-20s) rồi báo rõ lỗi
+          if (attempts >= 6) break;
         }
       }
       if (this.session && this.isConnected) break;
-      if (/API key|403|401|invalid|leaked/i.test(lastError)) break;
+      if (/API key|403|401|invalid|leaked/i.test(lastError) || attempts >= 6) break;
     }
 
     if (!this.session || !this.isConnected) {
@@ -226,15 +230,17 @@ export class StudioGeminiLiveClient {
       return false;
     }
 
+    // Báo đã kết nối NGAY LẬP TỨC (không chờ Micro để tránh treo giao diện & chặn Simli HD!)
+    this.callbacks.onStateChange?.('connected', 'Đã lên sóng trực tiếp!');
+
     if (options.useHostMic) {
-      try {
-        await this.startMicCapture();
-      } catch (err: any) {
-        this.callbacks.onError?.(`Micro Host chưa bật được (${err?.message || err}) — MC vẫn tự đọc bình luận khán giả bình thường.`);
-      }
+      void this.startMicCapture().catch((err: any) => {
+        this.callbacks.onError?.(
+          `Micro Host chưa bật được (${err?.message || err}) — MC vẫn tự đọc bình luận khán giả bình thường.`
+        );
+      });
     }
 
-    this.callbacks.onStateChange?.('connected', 'Đã lên sóng trực tiếp!');
     return true;
   }
 
@@ -253,7 +259,7 @@ export class StudioGeminiLiveClient {
           try { localSession?.close(); } catch {}
           reject(new Error(`Timeout kết nối ${model} (${tier})`));
         }
-      }, 4500);
+      }, 3800);
 
       const liveConfig: Record<string, any> = {
         responseModalities: [Modality.AUDIO],

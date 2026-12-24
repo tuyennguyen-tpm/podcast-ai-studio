@@ -228,71 +228,7 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
     setIsConnecting(true);
     const c = configRef.current;
 
-    if (!geminiRef.current) geminiRef.current = new StudioGeminiLiveClient();
-    const ok = await geminiRef.current.connect({
-      apiKey: c.geminiApiKey,
-      voiceName: c.mcVoice,
-      systemInstruction: buildSystemPrompt(),
-      useHostMic: true,
-      muted: false,
-      callbacks: {
-        onStateChange: (state, detail) => {
-          if (state === 'connecting') {
-            setIsConnecting(true);
-            if (detail) setLiveSubtitle(detail);
-          } else if (state === 'connected') {
-            setIsLive(true);
-            setIsConnecting(false);
-            lastSpokenEndRef.current = Date.now();
-            setLiveSubtitle('Đã lên sóng trực tiếp! MC AI đang mở đầu chương trình...');
-            setTimeout(() => {
-              geminiRef.current?.sendPrompt(
-                `Hãy nói 1-2 câu mở đầu chào mừng khán giả đến với chương trình "${c.showTitle}" — chủ đề "${c.episodeTitle}" và mời mọi người gửi bình luận tương tác.`,
-                false
-              );
-            }, 300);
-          } else if (state === 'error') {
-            setIsLive(false);
-            setIsConnecting(false);
-            if (detail) {
-              setErrorBanner(detail);
-              setLiveSubtitle(detail);
-            }
-          } else if (state === 'idle') {
-            setIsLive(false);
-          }
-        },
-        onSpeakingChange: (speaking) => {
-          setIsSpeaking(speaking);
-          if (!speaking) {
-            lastSpokenEndRef.current = Date.now();
-          }
-        },
-        onModelTranscript: (text, isFinal) => {
-          const now = performance.now();
-          if (isFinal || now - lastSubtitleTsRef.current >= 140) {
-            lastSubtitleTsRef.current = now;
-            setLiveSubtitle(text);
-          }
-        },
-        onOutputAudioChunk: (float32, sampleRate) => {
-          if (simliRef.current) {
-            simliRef.current.sendPcm16k(resampleTo16kInt16(float32, sampleRate));
-          }
-        },
-        onInterrupt: () => {
-          simliRef.current?.clearBuffer();
-        },
-        onError: (msg) => setErrorBanner(msg),
-      },
-    });
-
-    if (!ok) {
-      setIsConnecting(false);
-      return;
-    }
-
-    // Tự động bật Simli HD nếu người dùng chọn Simli HOẶC đã dán Key+FaceID mà chưa có 2 Video
+    // 1. Khởi động Simli HD SONG SONG ngay lập tức (không chờ Gemini + Micro!)
     const useServerProxy = serverStatus.hasSimli && !c.simliApiKey.trim();
     const hasLocalSimli = Boolean(c.simliApiKey.trim() && c.simliFaceId.trim());
     const hasDualVideos = Boolean(c.idleVideoUrl.trim() || c.speakingVideoUrl.trim());
@@ -329,11 +265,79 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
           if (state === 'error') {
             setSimliConnected(false);
             geminiRef.current?.setMuted(false);
+            if (detail) setErrorBanner(`Simli HD: ${detail}`);
           }
         },
       });
     } else if (c.mcEngine === 'simli_hd') {
-      setSimliStatus('Tự dùng 2 Video (chưa nhập Simli Key)');
+      setSimliStatus('Chưa nhập Simli Key / Face ID');
+    }
+
+    // 2. Kết nối Gemini Live (bọc try/finally để nút KHÔNG BAO GIỜ bị kẹt ở "Đang kết nối...")
+    try {
+      if (!geminiRef.current) geminiRef.current = new StudioGeminiLiveClient();
+      await geminiRef.current.connect({
+        apiKey: c.geminiApiKey,
+        voiceName: c.mcVoice,
+        systemInstruction: buildSystemPrompt(),
+        useHostMic: true,
+        muted: false,
+        callbacks: {
+          onStateChange: (state, detail) => {
+            if (state === 'connecting') {
+              setIsConnecting(true);
+              if (detail) setLiveSubtitle(detail);
+            } else if (state === 'connected') {
+              setIsLive(true);
+              setIsConnecting(false);
+              lastSpokenEndRef.current = Date.now();
+              setLiveSubtitle('Đã lên sóng trực tiếp! MC AI đang mở đầu chương trình...');
+              setTimeout(() => {
+                geminiRef.current?.sendPrompt(
+                  `Hãy nói 1-2 câu mở đầu chào mừng khán giả đến với chương trình "${c.showTitle}" — chủ đề "${c.episodeTitle}" và mời mọi người gửi bình luận tương tác.`,
+                  false
+                );
+              }, 350);
+            } else if (state === 'error') {
+              setIsLive(false);
+              setIsConnecting(false);
+              if (detail) {
+                setErrorBanner(detail);
+                setLiveSubtitle(detail);
+              }
+            } else if (state === 'idle') {
+              setIsLive(false);
+            }
+          },
+          onSpeakingChange: (speaking) => {
+            setIsSpeaking(speaking);
+            if (!speaking) {
+              lastSpokenEndRef.current = Date.now();
+            }
+          },
+          onModelTranscript: (text, isFinal) => {
+            const now = performance.now();
+            if (isFinal || now - lastSubtitleTsRef.current >= 140) {
+              lastSubtitleTsRef.current = now;
+              setLiveSubtitle(text);
+            }
+          },
+          onOutputAudioChunk: (float32, sampleRate) => {
+            if (simliRef.current) {
+              simliRef.current.sendPcm16k(resampleTo16kInt16(float32, sampleRate));
+            }
+          },
+          onInterrupt: () => {
+            simliRef.current?.clearBuffer();
+          },
+          onError: (msg) => setErrorBanner(msg),
+        },
+      });
+    } catch (err: any) {
+      setErrorBanner(`Lỗi khởi động phiên Live: ${err?.message || err}`);
+      setIsLive(false);
+    } finally {
+      setIsConnecting(false);
     }
   }, [buildSystemPrompt, serverStatus.hasSimli]);
 
@@ -538,12 +542,11 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
               <button
                 type="button"
                 className={`studio-btn ${isLive ? 'danger' : 'emerald'}`}
-                disabled={isConnecting}
-                onClick={() => (isLive ? void stopBroadcast() : void startBroadcast())}
+                onClick={() => (isLive || isConnecting ? void stopBroadcast() : void startBroadcast())}
                 style={{ padding: '8px 16px', fontSize: '0.84rem' }}
               >
                 <Power size={15} />
-                {isConnecting ? 'Đang kết nối...' : isLive ? 'Dừng phát sóng' : 'Bắt đầu lên sóng'}
+                {isConnecting ? 'Hủy kết nối...' : isLive ? 'Dừng phát sóng' : 'Bắt đầu lên sóng'}
               </button>
 
               <button
