@@ -1,0 +1,9 @@
+{
+  "name": "tiktok-live-bridge",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "tiktok-live-connector": "^2.0.0",
+    "ws": "^8.18.0"
+  }
+}

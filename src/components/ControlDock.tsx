@@ -1,0 +1,570 @@
+import React, { useState } from 'react';
+import {
+  BookOpen,
+  MessageSquare,
+  Play,
+  Plus,
+  Radio,
+  Settings,
+  ShoppingBag,
+  Trash2,
+  Tv,
+} from 'lucide-react';
+import type {
+  AudienceComment,
+  MediaSegment,
+  ProductItem,
+  ServerConfigStatus,
+  ShowMode,
+  StudioConfig,
+} from '../types';
+import { MODE_LABELS } from '../services/studioStorage';
+
+interface ControlDockProps {
+  config: StudioConfig;
+  serverStatus: ServerConfigStatus;
+  onChange: (patch: Partial<StudioConfig>) => void;
+  comments: AudienceComment[];
+  onCueComment: (c: AudienceComment) => void;
+  onSkipComment: (id: string) => void;
+  onClearComments: () => void;
+  onAddManualComment: (author: string, text: string) => void;
+  onPlaySegment: (seg: MediaSegment) => void;
+  onSpotlightProduct: (prod: ProductItem) => void;
+  feedStatuses: { youtube: string; tiktok: string; facebook: string };
+}
+
+type DockTab = 'queue' | 'program' | 'news' | 'sales' | 'settings';
+
+export const ControlDock: React.FC<ControlDockProps> = ({
+  config,
+  serverStatus,
+  onChange,
+  comments,
+  onCueComment,
+  onSkipComment,
+  onClearComments,
+  onAddManualComment,
+  onPlaySegment,
+  onSpotlightProduct,
+  feedStatuses,
+}) => {
+  const [tab, setTab] = useState<DockTab>('queue');
+  const [testAuthor, setTestAuthor] = useState('');
+  const [testText, setTestText] = useState('');
+
+  const [newProdName, setNewProdName] = useState('');
+  const [newProdPrice, setNewProdPrice] = useState('');
+  const [newProdPromo, setNewProdPromo] = useState('');
+  const [newProdDesc, setNewProdDesc] = useState('');
+
+  const [newSegTitle, setNewSegTitle] = useState('');
+  const [newSegCat, setNewSegCat] = useState<'news' | 'reportage'>('news');
+  const [newSegScript, setNewSegScript] = useState('');
+  const [newSegMediaUrl, setNewSegMediaUrl] = useState('');
+  const [newSegMediaType, setNewSegMediaType] = useState<'image' | 'video'>('image');
+
+  const pendingCount = comments.filter((c) => !c.answered && !c.skipped).length;
+  const audienceLink =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/?view=audience&room=${encodeURIComponent(config.audienceRoom || 'main')}`
+      : '';
+
+  const tabs: Array<{ id: DockTab; label: string; icon: React.ReactNode }> = [
+    { id: 'queue', label: `Hàng đợi (${pendingCount})`, icon: <MessageSquare size={14} /> },
+    { id: 'program', label: 'Chế độ', icon: <Tv size={14} /> },
+    { id: 'news', label: 'Thời sự', icon: <BookOpen size={14} /> },
+    { id: 'sales', label: 'Bán hàng', icon: <ShoppingBag size={14} /> },
+    { id: 'settings', label: 'MC & Key', icon: <Settings size={14} /> },
+  ];
+
+  return (
+    <aside className="dock-panel">
+      {/* Thanh Tab */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', borderBottom: '1px solid rgba(148,163,184,0.16)', background: '#090e1c' }}>
+        {tabs.map((t) => {
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              style={{
+                border: 'none',
+                borderBottom: active ? '2px solid #38bdf8' : '2px solid transparent',
+                background: active ? 'rgba(56,189,248,0.12)' : 'transparent',
+                color: active ? '#7dd3fc' : '#94a3b8',
+                padding: '10px 4px',
+                fontSize: '0.7rem',
+                fontWeight: 700,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '3px',
+                cursor: 'pointer',
+              }}
+            >
+              {t.icon}
+              <span>{t.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Nội dung từng tab */}
+      <div style={{ flex: 1, overflowY: 'auto', padding: '12px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        {/* ─── TAB 1: HÀNG ĐỢI BÌNH LUẬN TỰ ĐỘNG ─── */}
+        {tab === 'queue' && (
+          <>
+            <div style={{ background: '#131b30', borderRadius: '11px', padding: '10px', border: '1px solid rgba(148,163,184,0.16)', display: 'flex', flexDirection: 'column', gap: '7px' }}>
+              <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <Radio size={14} color={config.autoPilotEnabled ? '#10b981' : '#94a3b8'} />
+                  Tự động đọc &amp; trả lời 100%
+                </span>
+                <input
+                  type="checkbox"
+                  checked={config.autoPilotEnabled}
+                  onChange={(e) => onChange({ autoPilotEnabled: e.target.checked })}
+                />
+              </label>
+              <div style={{ fontSize: '0.7rem', color: '#94a3b8', display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                <span>YT: <strong style={{ color: '#e2e8f0' }}>{feedStatuses.youtube}</strong></span>
+                <span>TT: <strong style={{ color: '#e2e8f0' }}>{feedStatuses.tiktok}</strong></span>
+                <span>FB: <strong style={{ color: '#e2e8f0' }}>{feedStatuses.facebook}</strong></span>
+              </div>
+              {audienceLink && (
+                <div style={{ fontSize: '0.69rem', color: '#7dd3fc', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', background: '#090e1b', padding: '5px 8px', borderRadius: '7px' }}>
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    Link dự phòng (FB cá nhân): {audienceLink}
+                  </span>
+                  <button
+                    type="button"
+                    className="studio-btn"
+                    style={{ padding: '3px 7px', fontSize: '0.66rem', flexShrink: 0 }}
+                    onClick={() => window.open(audienceLink, '_blank')}
+                  >
+                    Mở
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Ô thử nghiệm nhanh câu hỏi khán giả */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <div className="field-label">Gửi thử câu hỏi khán giả (kiểm tra nhanh):</div>
+              <div style={{ display: 'grid', gridTemplateColumns: '110px 1fr', gap: '6px' }}>
+                <input
+                  className="studio-input"
+                  placeholder="Tên khách"
+                  value={testAuthor}
+                  onChange={(e) => setTestAuthor(e.target.value)}
+                />
+                <input
+                  className="studio-input"
+                  placeholder="Nội dung câu hỏi..."
+                  value={testText}
+                  onChange={(e) => setTestText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && testText.trim()) {
+                      onAddManualComment(testAuthor || 'Chị Lan', testText.trim());
+                      setTestText('');
+                    }
+                  }}
+                />
+              </div>
+              <div style={{ display: 'flex', gap: '6px' }}>
+                <button
+                  type="button"
+                  className="studio-btn primary"
+                  style={{ flex: 1 }}
+                  disabled={!testText.trim()}
+                  onClick={() => {
+                    onAddManualComment(testAuthor || 'Chị Lan', testText.trim());
+                    setTestText('');
+                  }}
+                >
+                  <Plus size={14} /> Thêm vào hàng đợi
+                </button>
+                {comments.length > 0 && (
+                  <button type="button" className="studio-btn" onClick={onClearComments}>
+                    Xóa hết
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Danh sách bình luận */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+              {comments.length === 0 && (
+                <div style={{ textAlign: 'center', color: '#64748b', fontSize: '0.78rem', padding: '18px 8px', border: '1px dashed rgba(148,163,184,0.2)', borderRadius: '10px' }}>
+                  Chưa có bình luận. Khi bật YouTube / TikTok / Fanpage hoặc gửi thử ở trên, câu hỏi sẽ tự chảy vào đây và MC tự đọc trả lời!
+                </div>
+              )}
+              {comments.map((c) => (
+                <div
+                  key={c.id}
+                  style={{
+                    background: c.answered ? 'rgba(16,185,129,0.08)' : '#131b30',
+                    border: c.answered ? '1px solid rgba(16,185,129,0.3)' : '1px solid rgba(148,163,184,0.18)',
+                    borderRadius: '10px',
+                    padding: '8px 10px',
+                    opacity: c.skipped ? 0.45 : 1,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '5px',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '5px', minWidth: 0 }}>
+                      <span className={`platform-chip ${c.platform}`}>{c.platform}</span>
+                      <strong style={{ fontSize: '0.76rem', color: '#e2e8f0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {c.author}
+                      </strong>
+                    </div>
+                    {c.answered && <span style={{ fontSize: '0.66rem', color: '#34d399', fontWeight: 700 }}>Đã trả lời</span>}
+                  </div>
+                  <div style={{ fontSize: '0.79rem', color: '#cbd5e1', lineHeight: 1.35 }}>{c.text}</div>
+                  {!c.answered && !c.skipped && (
+                    <div style={{ display: 'flex', gap: '6px', marginTop: '2px' }}>
+                      <button type="button" className="studio-btn emerald" style={{ flex: 1, padding: '4px 8px', fontSize: '0.72rem' }} onClick={() => onCueComment(c)}>
+                        <Play size={12} /> Trả lời ngay
+                      </button>
+                      <button type="button" className="studio-btn" style={{ padding: '4px 8px', fontSize: '0.72rem' }} onClick={() => onSkipComment(c.id)}>
+                        Bỏ qua
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        {/* ─── TAB 2: CHẾ ĐỘ CHƯƠNG TRÌNH ─── */}
+        {tab === 'program' && (
+          <>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '7px' }}>
+              {(Object.keys(MODE_LABELS) as ShowMode[]).map((m) => {
+                const meta = MODE_LABELS[m];
+                const active = config.mode === m;
+                return (
+                  <button
+                    key={m}
+                    type="button"
+                    onClick={() => onChange({ mode: m })}
+                    style={{
+                      textAlign: 'left',
+                      padding: '9px 10px',
+                      borderRadius: '10px',
+                      border: active ? `2px solid ${meta.color}` : '1px solid rgba(148,163,184,0.2)',
+                      background: active ? 'rgba(255,255,255,0.06)' : '#131b30',
+                      color: '#f8fafc',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <div style={{ fontSize: '0.77rem', fontWeight: 800 }}>{meta.label}</div>
+                    <div style={{ fontSize: '0.67rem', color: '#94a3b8', marginTop: '3px', lineHeight: 1.3 }}>{meta.desc}</div>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div>
+              <label className="field-label">Tên chương trình / Kênh phát sóng</label>
+              <input className="studio-input" value={config.showTitle} onChange={(e) => onChange({ showTitle: e.target.value })} />
+            </div>
+            <div>
+              <label className="field-label">Chủ đề tập / Tiêu đề Lower-Third</label>
+              <input className="studio-input" value={config.episodeTitle} onChange={(e) => onChange({ episodeTitle: e.target.value })} />
+            </div>
+            <div>
+              <label className="field-label">Dòng chữ chạy chân màn hình (Ticker)</label>
+              <textarea className="studio-textarea" rows={2} value={config.tickerText} onChange={(e) => onChange({ tickerText: e.target.value })} />
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+              <div>
+                <label className="field-label">Tự dẫn khi vắng khách (giây)</label>
+                <input
+                  type="number"
+                  min={8}
+                  max={180}
+                  className="studio-input"
+                  value={config.autoFillerSeconds}
+                  onChange={(e) => onChange({ autoFillerSeconds: Number(e.target.value) || 22 })}
+                />
+              </div>
+              <div>
+                <label className="field-label">Số câu trả lời tối đa/lượt</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={6}
+                  className="studio-input"
+                  value={config.maxReplySentences}
+                  onChange={(e) => onChange({ maxReplySentences: Number(e.target.value) || 3 })}
+                />
+              </div>
+            </div>
+            <div>
+              <label className="field-label">Kiến thức / Kịch bản chung nạp thêm cho MC</label>
+              <textarea
+                className="studio-textarea"
+                rows={4}
+                placeholder="Dán thông tin chương trình, quy tắc dẫn, số liệu, hotline, lưu ý riêng..."
+                value={config.knowledgeText}
+                onChange={(e) => onChange({ knowledgeText: e.target.value })}
+              />
+            </div>
+          </>
+        )}
+
+        {/* ─── TAB 3: THỜI SỰ & PHÓNG SỰ (B-ROLL) ─── */}
+        {tab === 'news' && (
+          <>
+            <div style={{ fontSize: '0.73rem', color: '#94a3b8', lineHeight: 1.4 }}>
+              Tạo các mục <strong>Điểm tin Thời sự</strong> hoặc <strong>Phóng sự kèm ảnh/video B-roll</strong>. Bấm <strong>Phát mục này</strong> để MC tự dẫn &amp; chiếu hình ngay trên sân khấu (khi vắng khách MC cũng tự luân phiên dẫn!).
+            </div>
+
+            {config.segments.map((seg) => (
+              <div key={seg.id} style={{ background: '#131b30', border: '1px solid rgba(148,163,184,0.2)', borderRadius: '10px', padding: '9px', display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                  <strong style={{ fontSize: '0.78rem', color: seg.category === 'news' ? '#fca5a5' : '#d8b4fe' }}>
+                    {seg.category === 'news' ? '📰 ' : '🎬 '}
+                    {seg.title}
+                  </strong>
+                  <button
+                    type="button"
+                    className="studio-btn"
+                    style={{ padding: '3px 6px' }}
+                    onClick={() => onChange({ segments: config.segments.filter((x) => x.id !== seg.id) })}
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </div>
+                <div style={{ fontSize: '0.73rem', color: '#cbd5e1', lineHeight: 1.35 }}>{seg.script}</div>
+                <button type="button" className="studio-btn primary" style={{ padding: '5px 10px', fontSize: '0.73rem' }} onClick={() => onPlaySegment(seg)}>
+                  <Play size={12} /> MC dẫn mục này ngay
+                </button>
+              </div>
+            ))}
+
+            <div style={{ borderTop: '1px solid rgba(148,163,184,0.16)', paddingTop: '10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <div className="field-label">Thêm bản tin / phóng sự mới:</div>
+              <select className="studio-select" value={newSegCat} onChange={(e) => setNewSegCat(e.target.value as 'news' | 'reportage')}>
+                <option value="news">📰 Bản tin Thời sự</option>
+                <option value="reportage">🎬 Phóng sự / Chuyên đề</option>
+              </select>
+              <input className="studio-input" placeholder="Tiêu đề mục..." value={newSegTitle} onChange={(e) => setNewSegTitle(e.target.value)} />
+              <textarea className="studio-textarea" rows={2} placeholder="Nội dung gợi ý hoặc lệnh (VD: Tra cứu tin nóng hôm nay về...)" value={newSegScript} onChange={(e) => setNewSegScript(e.target.value)} />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px', gap: '6px' }}>
+                <input className="studio-input" placeholder="Link ảnh/video B-roll (tùy chọn)..." value={newSegMediaUrl} onChange={(e) => setNewSegMediaUrl(e.target.value)} />
+                <select className="studio-select" value={newSegMediaType} onChange={(e) => setNewSegMediaType(e.target.value as 'image' | 'video')}>
+                  <option value="image">Ảnh</option>
+                  <option value="video">Video</option>
+                </select>
+              </div>
+              <button
+                type="button"
+                className="studio-btn emerald"
+                disabled={!newSegTitle.trim() || !newSegScript.trim()}
+                onClick={() => {
+                  onChange({
+                    segments: [
+                      ...config.segments,
+                      {
+                        id: `seg_${Date.now()}`,
+                        title: newSegTitle.trim(),
+                        category: newSegCat,
+                        script: newSegScript.trim(),
+                        mediaUrl: newSegMediaUrl.trim() || undefined,
+                        mediaType: newSegMediaUrl.trim() ? newSegMediaType : undefined,
+                      },
+                    ],
+                  });
+                  setNewSegTitle('');
+                  setNewSegScript('');
+                  setNewSegMediaUrl('');
+                }}
+              >
+                <Plus size={14} /> Thêm mục
+              </button>
+            </div>
+          </>
+        )}
+
+        {/* ─── TAB 4: SẢN PHẨM BÁN HÀNG ─── */}
+        {tab === 'sales' && (
+          <>
+            <div style={{ fontSize: '0.73rem', color: '#94a3b8', lineHeight: 1.4 }}>
+              MC sẽ <strong>bám sát 100% giá &amp; khuyến mãi</strong> ở đây khi khách bình luận hỏi mua — không tự bịa giá!
+            </div>
+
+            {config.products.map((p) => (
+              <div key={p.id} style={{ background: '#131b30', border: '1px solid rgba(251,146,60,0.32)', borderRadius: '10px', padding: '9px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                  <strong style={{ fontSize: '0.8rem' }}>{p.name} — <span style={{ color: '#fb923c' }}>{p.price}</span></strong>
+                  <button
+                    type="button"
+                    className="studio-btn"
+                    style={{ padding: '3px 6px' }}
+                    onClick={() => onChange({ products: config.products.filter((x) => x.id !== p.id) })}
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                </div>
+                {p.promo && <div style={{ fontSize: '0.7rem', color: '#6ee7b7' }}>🎁 {p.promo}</div>}
+                <div style={{ fontSize: '0.72rem', color: '#cbd5e1' }}>{p.description}</div>
+                <button type="button" className="studio-btn primary" style={{ padding: '4px 9px', fontSize: '0.72rem', marginTop: '3px' }} onClick={() => onSpotlightProduct(p)}>
+                  <Play size={12} /> Ghim &amp; MC giới thiệu ngay
+                </button>
+              </div>
+            ))}
+
+            <div style={{ borderTop: '1px solid rgba(148,163,184,0.16)', paddingTop: '10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <div className="field-label">Thêm sản phẩm mới:</div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 110px', gap: '6px' }}>
+                <input className="studio-input" placeholder="Tên sản phẩm..." value={newProdName} onChange={(e) => setNewProdName(e.target.value)} />
+                <input className="studio-input" placeholder="Giá (VD: 299k)" value={newProdPrice} onChange={(e) => setNewProdPrice(e.target.value)} />
+              </div>
+              <input className="studio-input" placeholder="Khuyến mãi / Freeship (tùy chọn)" value={newProdPromo} onChange={(e) => setNewProdPromo(e.target.value)} />
+              <textarea className="studio-textarea" rows={2} placeholder="Mô tả ngắn, chất liệu, size, cách chốt đơn..." value={newProdDesc} onChange={(e) => setNewProdDesc(e.target.value)} />
+              <button
+                type="button"
+                className="studio-btn emerald"
+                disabled={!newProdName.trim() || !newProdPrice.trim()}
+                onClick={() => {
+                  onChange({
+                    products: [
+                      ...config.products,
+                      {
+                        id: `prod_${Date.now()}`,
+                        name: newProdName.trim(),
+                        price: newProdPrice.trim(),
+                        promo: newProdPromo.trim() || undefined,
+                        description: newProdDesc.trim(),
+                      },
+                    ],
+                  });
+                  setNewProdName('');
+                  setNewProdPrice('');
+                  setNewProdPromo('');
+                  setNewProdDesc('');
+                }}
+              >
+                <Plus size={14} /> Thêm sản phẩm
+              </button>
+            </div>
+          </>
+        )}
+
+        {/* ─── TAB 5: CÀI ĐẶT MC, KHÓA & KẾT NỐI MXH ─── */}
+        {tab === 'settings' && (
+          <>
+            <div style={{ background: '#131b30', borderRadius: '10px', padding: '9px', border: '1px solid rgba(148,163,184,0.18)', fontSize: '0.72rem', lineHeight: 1.55 }}>
+              <strong>Trạng thái khóa ẩn máy chủ Vercel:</strong>{' '}
+              Simli: {serverStatus.hasSimli ? '✅' : '⚪'} •
+              YouTube: {serverStatus.hasYoutube ? '✅' : '⚪'} •
+              Facebook: {serverStatus.hasFacebook ? '✅' : '⚪'} •
+              Mã Host PIN: {serverStatus.requiresPin ? '🔒 Bật' : '⚪'}
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '7px' }}>
+              <div>
+                <label className="field-label">Tên MC AI</label>
+                <input className="studio-input" value={config.mcName} onChange={(e) => onChange({ mcName: e.target.value })} />
+              </div>
+              <div>
+                <label className="field-label">Giọng đọc Gemini Live</label>
+                <select className="studio-select" value={config.mcVoice} onChange={(e) => onChange({ mcVoice: e.target.value as StudioConfig['mcVoice'] })}>
+                  <option value="Aoede">Nữ — Aoede (ấm áp)</option>
+                  <option value="Kore">Nữ — Kore (trẻ trung)</option>
+                  <option value="Puck">Nam — Puck (sôi nổi)</option>
+                  <option value="Charon">Nam — Charon (trầm)</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="field-label">Tính cách &amp; phong cách dẫn</label>
+              <textarea className="studio-textarea" rows={2} value={config.mcPersona} onChange={(e) => onChange({ mcPersona: e.target.value })} />
+            </div>
+
+            <div>
+              <label className="field-label">Hình ảnh MC (Tự động dự phòng nếu Simli rớt)</label>
+              <select className="studio-select" value={config.mcEngine} onChange={(e) => onChange({ mcEngine: e.target.value as StudioConfig['mcEngine'] })}>
+                <option value="simli_hd">Simli HD WebRTC (khớp môi 1:1 — tự fallback về 2 Video)</option>
+                <option value="dual_video">2 Video Nghe &amp; Nói (0đ vĩnh viễn, siêu mượt)</option>
+                <option value="voice_orb">Sân khấu sóng âm Studio (siêu nhẹ)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="field-label">Link Video Đang Nghe (.mp4) — Dự phòng miễn phí</label>
+              <input className="studio-input" placeholder="https://.../nghe.mp4" value={config.idleVideoUrl} onChange={(e) => onChange({ idleVideoUrl: e.target.value })} />
+            </div>
+            <div>
+              <label className="field-label">Link Video Đang Nói (.mp4) — Dự phòng miễn phí</label>
+              <input className="studio-input" placeholder="https://.../noi.mp4" value={config.speakingVideoUrl} onChange={(e) => onChange({ speakingVideoUrl: e.target.value })} />
+            </div>
+            <div>
+              <label className="field-label">Link Ảnh chân dung dự phòng (.jpg/.png)</label>
+              <input className="studio-input" placeholder="https://.../mc.jpg" value={config.avatarImageUrl} onChange={(e) => onChange({ avatarImageUrl: e.target.value })} />
+            </div>
+
+            <div style={{ borderTop: '1px solid rgba(148,163,184,0.16)', paddingTop: '8px', display: 'flex', flexDirection: 'column', gap: '7px' }}>
+              <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#7dd3fc' }}>🔑 Khóa API (lưu riêng trong trình duyệt máy Host)</div>
+              <input type="password" className="studio-input" placeholder="Gemini API Key..." value={config.geminiApiKey} onChange={(e) => onChange({ geminiApiKey: e.target.value })} />
+              <input type="password" className="studio-input" placeholder={serverStatus.hasSimli ? 'Simli Key đã ẩn trên Vercel (để trống)' : 'Simli API Key (nếu chưa gắn Vercel)...'} value={config.simliApiKey} onChange={(e) => onChange({ simliApiKey: e.target.value })} />
+              <input className="studio-input" placeholder="Simli Face ID (UUID)..." value={config.simliFaceId} onChange={(e) => onChange({ simliFaceId: e.target.value })} />
+              {serverStatus.requiresPin && (
+                <input type="password" className="studio-input" placeholder="Mã khóa Host PIN..." value={config.hostPin} onChange={(e) => onChange({ hostPin: e.target.value })} />
+              )}
+            </div>
+
+            <div style={{ borderTop: '1px solid rgba(148,163,184,0.16)', paddingTop: '8px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#fbbf24' }}>📡 Đọc bình luận trực tiếp từ MXH</div>
+
+              {/* YouTube */}
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', fontWeight: 700 }}>
+                <input type="checkbox" checked={config.youtubeEnabled} onChange={(e) => onChange({ youtubeEnabled: e.target.checked })} />
+                YouTube Live (API chính thức)
+              </label>
+              {config.youtubeEnabled && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                  <input className="studio-input" placeholder="Dán link buổi YouTube Live..." value={config.youtubeUrl} onChange={(e) => onChange({ youtubeUrl: e.target.value })} />
+                  {!serverStatus.hasYoutube && (
+                    <input type="password" className="studio-input" placeholder="YouTube Data API v3 Key..." value={config.youtubeApiKey} onChange={(e) => onChange({ youtubeApiKey: e.target.value })} />
+                  )}
+                </div>
+              )}
+
+              {/* TikTok */}
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', fontWeight: 700 }}>
+                <input type="checkbox" checked={config.tiktokEnabled} onChange={(e) => onChange({ tiktokEnabled: e.target.checked })} />
+                TikTok Live (qua file cầu nối .bat trên máy)
+              </label>
+              {config.tiktokEnabled && (
+                <input className="studio-input" placeholder="ws://localhost:8765" value={config.tiktokBridgeUrl} onChange={(e) => onChange({ tiktokBridgeUrl: e.target.value })} />
+              )}
+
+              {/* Facebook Fanpage */}
+              <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.76rem', fontWeight: 700 }}>
+                <input type="checkbox" checked={config.facebookEnabled} onChange={(e) => onChange({ facebookEnabled: e.target.checked })} />
+                Facebook Fanpage Live
+              </label>
+              {config.facebookEnabled && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                  <input className="studio-input" placeholder="Live Video ID trên Fanpage..." value={config.facebookLiveVideoId} onChange={(e) => onChange({ facebookLiveVideoId: e.target.value })} />
+                  {!serverStatus.hasFacebook && (
+                    <input type="password" className="studio-input" placeholder="Facebook Page Access Token..." value={config.facebookAccessToken} onChange={(e) => onChange({ facebookAccessToken: e.target.value })} />
+                  )}
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </aside>
+  );
+};

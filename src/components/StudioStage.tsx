@@ -1,0 +1,588 @@
+import React, { useEffect, useRef } from 'react';
+import { Mic, Radio, ShoppingBag, Tv, Video } from 'lucide-react';
+import type { AudienceComment, MediaSegment, ProductItem, StudioConfig } from '../types';
+import { MODE_LABELS } from '../services/studioStorage';
+
+interface StudioStageProps {
+  config: StudioConfig;
+  isLive: boolean;
+  isSpeaking: boolean;
+  liveSubtitle: string;
+  activeComment: AudienceComment | null;
+  activeProduct: ProductItem | null;
+  activeSegment: MediaSegment | null;
+  simliConnected: boolean;
+  simliStatus: string;
+  hostStream: MediaStream | null;
+  webrtcVideoRef: React.RefObject<HTMLVideoElement | null>;
+  webrtcAudioRef: React.RefObject<HTMLAudioElement | null>;
+  cleanMode: boolean;
+  onExitCleanMode: () => void;
+}
+
+export const StudioStage: React.FC<StudioStageProps> = React.memo(({
+  config,
+  isLive,
+  isSpeaking,
+  liveSubtitle,
+  activeComment,
+  activeProduct,
+  activeSegment,
+  simliConnected,
+  simliStatus,
+  hostStream,
+  webrtcVideoRef,
+  webrtcAudioRef,
+  cleanMode,
+  onExitCleanMode,
+}) => {
+  const hostVideoRef = useRef<HTMLVideoElement | null>(null);
+  const idleVideoRef = useRef<HTMLVideoElement | null>(null);
+  const speakVideoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    const el = hostVideoRef.current;
+    if (!el) return;
+    el.srcObject = hostStream;
+    if (hostStream) el.play().catch(() => {});
+  }, [hostStream]);
+
+  useEffect(() => {
+    const idleEl = idleVideoRef.current;
+    const speakEl = speakVideoRef.current;
+    if (isSpeaking) {
+      speakEl?.play().catch(() => {});
+      if (idleEl && config.speakingVideoUrl) { try { idleEl.pause(); } catch {} }
+    } else {
+      if (speakEl) { try { speakEl.pause(); } catch {} }
+      idleEl?.play().catch(() => {});
+    }
+  }, [isSpeaking, config.idleVideoUrl, config.speakingVideoUrl]);
+
+  const modeMeta = MODE_LABELS[config.mode];
+  const isVertical = config.aspectRatio === '9:16';
+  const showDualHost = config.showHostCamera && Boolean(hostStream);
+  const hasBroll = Boolean(activeSegment?.mediaUrl?.trim());
+  const hasIdleVideo = Boolean(config.idleVideoUrl.trim());
+  const hasSpeakVideo = Boolean(config.speakingVideoUrl.trim());
+  const hasDualVideos = hasIdleVideo || hasSpeakVideo;
+
+  const isNewsOrReportage = config.mode === 'news' || config.mode === 'reportage';
+
+  return (
+    <div
+      className={`stage-frame ${isVertical ? 'ratio-9-16' : 'ratio-16-9'}`}
+      onDoubleClick={() => { if (cleanMode) onExitCleanMode(); }}
+      title={cleanMode ? 'Nháy đúp để thoát chế độ Lên sóng sạch' : undefined}
+    >
+      <audio ref={webrtcAudioRef} autoPlay playsInline style={{ display: 'none' }} />
+
+      {/* Nền trường quay động nhẹ theo từng chế độ chương trình */}
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background:
+            config.mode === 'news'
+              ? 'radial-gradient(circle at 20% 15%, rgba(220,38,38,0.22), transparent 50%), linear-gradient(160deg, #0b1429 0%, #050914 100%)'
+              : config.mode === 'reportage'
+                ? 'radial-gradient(circle at 80% 15%, rgba(124,58,237,0.26), transparent 50%), linear-gradient(160deg, #0e1026 0%, #04060f 100%)'
+                : config.mode === 'sales'
+                  ? 'radial-gradient(circle at 75% 20%, rgba(234,88,12,0.24), transparent 50%), linear-gradient(160deg, #161124 0%, #050710 100%)'
+                  : 'radial-gradient(circle at 30% 20%, rgba(2,132,199,0.26), transparent 55%), linear-gradient(160deg, #0a162c 0%, #050811 100%)',
+        }}
+      />
+
+      {/* Lưới sân khấu: Tự bố trí 2 khung (Host + MC AI) hoặc toàn màn hình MC AI + B-roll */}
+      <div
+        style={{
+          position: 'absolute',
+          inset: isVertical ? '52px 12px 118px 12px' : '54px 18px 104px 18px',
+          display: 'grid',
+          gridTemplateColumns: isVertical ? '1fr' : showDualHost ? '1fr 1fr' : hasBroll ? '1.35fr 1fr' : '1fr',
+          gridTemplateRows: isVertical && (showDualHost || hasBroll) ? '1fr 1fr' : '1fr',
+          gap: '12px',
+          zIndex: 2,
+        }}
+      >
+        {/* Khung trái (nếu có): Camera Host hoặc Video/Ảnh Phóng sự B-Roll */}
+        {showDualHost && (
+          <div
+            style={{
+              position: 'relative',
+              borderRadius: '14px',
+              overflow: 'hidden',
+              background: '#020617',
+              border: '1px solid rgba(56,189,248,0.35)',
+            }}
+          >
+            <video
+              ref={hostVideoRef}
+              autoPlay
+              muted
+              playsInline
+              style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }}
+            />
+            <div
+              style={{
+                position: 'absolute',
+                left: '10px',
+                bottom: '10px',
+                background: 'rgba(2,6,23,0.82)',
+                border: '1px solid rgba(255,255,255,0.2)',
+                padding: '4px 10px',
+                borderRadius: '999px',
+                fontSize: '0.72rem',
+                fontWeight: 700,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+              }}
+            >
+              <Video size={13} color="#38bdf8" /> Người dẫn chương trình (Host)
+            </div>
+          </div>
+        )}
+
+        {!showDualHost && hasBroll && activeSegment && (
+          <div
+            style={{
+              position: 'relative',
+              borderRadius: '14px',
+              overflow: 'hidden',
+              background: '#020617',
+              border: '1px solid rgba(167,139,250,0.45)',
+            }}
+          >
+            {activeSegment.mediaType === 'video' ? (
+              <video
+                src={activeSegment.mediaUrl}
+                autoPlay
+                loop
+                muted
+                playsInline
+                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+              />
+            ) : (
+              <img
+                src={activeSegment.mediaUrl}
+                alt={activeSegment.title}
+                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+              />
+            )}
+            <div
+              style={{
+                position: 'absolute',
+                left: '12px',
+                top: '12px',
+                background: 'rgba(124,58,237,0.9)',
+                padding: '4px 10px',
+                borderRadius: '8px',
+                fontSize: '0.72rem',
+                fontWeight: 800,
+              }}
+            >
+              🎬 {activeSegment.title}
+            </div>
+          </div>
+        )}
+
+        {/* Khung MC AI (Simli HD -> 2 Video Nghe/Nói -> Sân khấu sóng âm Studio tự động dự phòng) */}
+        <div
+          style={{
+            position: 'relative',
+            borderRadius: '14px',
+            overflow: 'hidden',
+            background: 'radial-gradient(circle at 50% 30%, #1e293b 0%, #020617 100%)',
+            border: isSpeaking ? `2px solid ${modeMeta.color}` : '1px solid rgba(148,163,184,0.28)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          {/* Lớp 1: Simli HD WebRTC */}
+          <video
+            ref={webrtcVideoRef}
+            autoPlay
+            playsInline
+            muted
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              opacity: simliConnected ? 1 : 0,
+              transition: 'opacity 250ms ease',
+              transform: 'translateZ(0)',
+              zIndex: 4,
+            }}
+          />
+
+          {/* Lớp 2: 2 Video Nghe & Nói (tự động chạy khi không dùng Simli hoặc khi Simli rớt mạng/hết phút!) */}
+          {!simliConnected && hasDualVideos && (
+            <>
+              {hasIdleVideo && (
+                <video
+                  ref={idleVideoRef}
+                  src={config.idleVideoUrl}
+                  autoPlay={!isSpeaking}
+                  loop
+                  muted
+                  playsInline
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                    opacity: isSpeaking && hasSpeakVideo ? 0 : 1,
+                    transition: 'opacity 200ms ease',
+                    zIndex: 2,
+                  }}
+                />
+              )}
+              {hasSpeakVideo && (
+                <video
+                  ref={speakVideoRef}
+                  src={config.speakingVideoUrl}
+                  autoPlay={isSpeaking}
+                  loop
+                  muted
+                  playsInline
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                    opacity: isSpeaking || (!hasIdleVideo && !config.avatarImageUrl) ? 1 : 0,
+                    transition: 'opacity 200ms ease',
+                    zIndex: 2,
+                  }}
+                />
+              )}
+              {!hasIdleVideo && config.avatarImageUrl && (
+                <img
+                  src={config.avatarImageUrl}
+                  alt={config.mcName}
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                    opacity: isSpeaking && hasSpeakVideo ? 0 : 1,
+                    transition: 'opacity 200ms ease',
+                    zIndex: 2,
+                  }}
+                />
+              )}
+            </>
+          )}
+
+          {/* Lớp 3: Ảnh chân dung tĩnh hoặc Quả cầu Studio */}
+          {!simliConnected && !hasDualVideos && (
+            config.avatarImageUrl ? (
+              <img
+                src={config.avatarImageUrl}
+                alt={config.mcName}
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
+                  objectPosition: 'center top',
+                  zIndex: 1,
+                }}
+              />
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px', zIndex: 2 }}>
+                <div
+                  style={{
+                    width: '132px',
+                    height: '132px',
+                    borderRadius: '50%',
+                    background: `radial-gradient(circle at 30% 30%, #7dd3fc, ${modeMeta.color} 55%, #0f172a 100%)`,
+                    boxShadow: isSpeaking ? `0 0 42px ${modeMeta.color}` : '0 0 18px rgba(56,189,248,0.28)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    animation: isSpeaking ? 'orbPulse 1.1s ease-in-out infinite' : undefined,
+                  }}
+                >
+                  <Mic size={46} color="#ffffff" />
+                </div>
+                <div style={{ fontSize: '0.88rem', fontWeight: 700, color: '#cbd5e1' }}>
+                  {isLive ? (isSpeaking ? 'Đang phát sóng trực tiếp...' : 'Đang lắng nghe / chờ câu hỏi...') : 'Chế độ chờ lên sóng'}
+                </div>
+              </div>
+            )
+          )}
+
+          {/* B-roll thu nhỏ góc phải khi đang hiện cả Host + Phóng sự */}
+          {showDualHost && hasBroll && activeSegment && (
+            <div
+              style={{
+                position: 'absolute',
+                top: '10px',
+                right: '10px',
+                width: '34%',
+                aspectRatio: '16/9',
+                borderRadius: '10px',
+                overflow: 'hidden',
+                border: '2px solid rgba(167,139,250,0.75)',
+                zIndex: 6,
+                background: '#000',
+              }}
+            >
+              {activeSegment.mediaType === 'video' ? (
+                <video src={activeSegment.mediaUrl} autoPlay loop muted playsInline style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              ) : (
+                <img src={activeSegment.mediaUrl} alt={activeSegment.title} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              )}
+            </div>
+          )}
+
+          {/* Thẻ Sản phẩm nổi trực tiếp ở chế độ Livestream Bán hàng */}
+          {config.mode === 'sales' && activeProduct && (
+            <div
+              style={{
+                position: 'absolute',
+                top: '12px',
+                left: '12px',
+                maxWidth: '250px',
+                background: 'rgba(15, 23, 42, 0.92)',
+                border: '1.5px solid #fb923c',
+                borderRadius: '12px',
+                padding: '9px 11px',
+                zIndex: 7,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.68rem', fontWeight: 800, color: '#fdba74' }}>
+                <ShoppingBag size={13} /> ĐANG GIỚI THIỆU
+              </div>
+              <div style={{ fontWeight: 800, fontSize: '0.88rem', marginTop: '3px' }}>{activeProduct.name}</div>
+              <div style={{ fontWeight: 900, fontSize: '1.05rem', color: '#fb923c', marginTop: '2px' }}>{activeProduct.price}</div>
+              {activeProduct.promo && (
+                <div style={{ fontSize: '0.7rem', color: '#6ee7b7', marginTop: '2px' }}>🎁 {activeProduct.promo}</div>
+              )}
+            </div>
+          )}
+
+          {/* Tên MC + trạng thái Simli */}
+          <div
+            style={{
+              position: 'absolute',
+              left: '10px',
+              bottom: '10px',
+              zIndex: 7,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '6px',
+              background: 'rgba(2, 6, 23, 0.84)',
+              border: '1px solid rgba(255,255,255,0.2)',
+              borderRadius: '999px',
+              padding: '4px 10px',
+              fontSize: '0.72rem',
+              fontWeight: 800,
+            }}
+          >
+            <Tv size={13} color={isSpeaking ? '#34d399' : '#38bdf8'} />
+            <span>{config.mcName}</span>
+            {simliConnected && <span style={{ color: '#34d399', fontSize: '0.64rem' }}>• SIMLI HD</span>}
+            {!simliConnected && simliStatus && isLive && (
+              <span style={{ color: '#fbbf24', fontSize: '0.64rem' }}>• {simliStatus.slice(0, 26)}</span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Thanh Top Broadcast (Logo + Nhãn LIVE + tên chương trình) */}
+      <div
+        style={{
+          position: 'absolute',
+          top: '10px',
+          left: '14px',
+          right: '14px',
+          zIndex: 10,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '8px',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+          <div
+            style={{
+              background: isLive ? '#dc2626' : '#334155',
+              color: '#fff',
+              padding: '4px 10px',
+              borderRadius: '7px',
+              fontSize: '0.72rem',
+              fontWeight: 900,
+              letterSpacing: '0.6px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              flexShrink: 0,
+            }}
+          >
+            <span
+              style={{
+                width: '7px',
+                height: '7px',
+                borderRadius: '50%',
+                background: '#fff',
+                animation: isLive ? 'livePulse 1.1s infinite' : undefined,
+              }}
+            />
+            {isLive ? 'TRỰC TIẾP' : 'CHỜ LÊN SÓNG'}
+          </div>
+          <div
+            style={{
+              background: 'rgba(2,6,23,0.78)',
+              border: `1px solid ${modeMeta.color}`,
+              color: '#f8fafc',
+              padding: '4px 11px',
+              borderRadius: '7px',
+              fontSize: '0.74rem',
+              fontWeight: 800,
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+          >
+            {config.showTitle} • <span style={{ color: '#bae6fd' }}>{modeMeta.badge}</span>
+          </div>
+        </div>
+
+        <div
+          style={{
+            background: 'rgba(2,6,23,0.78)',
+            border: '1px solid rgba(148,163,184,0.28)',
+            padding: '4px 10px',
+            borderRadius: '7px',
+            fontSize: '0.7rem',
+            fontWeight: 700,
+            color: '#cbd5e1',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '5px',
+            flexShrink: 0,
+          }}
+        >
+          <Radio size={12} color={config.autoPilotEnabled ? '#10b981' : '#94a3b8'} />
+          <span>{config.autoPilotEnabled ? 'TỰ ĐỘNG 100%' : 'BÁN TỰ ĐỘNG'}</span>
+        </div>
+      </div>
+
+      {/* Khung nổi câu hỏi khán giả đang được MC trả lời */}
+      {activeComment && (
+        <div
+          style={{
+            position: 'absolute',
+            left: '16px',
+            right: isVertical ? '16px' : 'auto',
+            maxWidth: isVertical ? 'none' : '54%',
+            bottom: isVertical ? '126px' : '108px',
+            zIndex: 11,
+            background: 'rgba(15, 23, 42, 0.94)',
+            borderLeft: `4px solid ${modeMeta.color}`,
+            borderRadius: '10px',
+            padding: '8px 12px',
+            boxShadow: '0 8px 24px rgba(0,0,0,0.45)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '3px' }}>
+            <span className={`platform-chip ${activeComment.platform}`}>{activeComment.platform}</span>
+            <strong style={{ fontSize: '0.76rem', color: '#7dd3fc' }}>{activeComment.author} hỏi:</strong>
+          </div>
+          <div style={{ fontSize: '0.84rem', fontWeight: 600, color: '#f8fafc', lineHeight: 1.35 }}>
+            “{activeComment.text}”
+          </div>
+        </div>
+      )}
+
+      {/* Lower-Third (Phụ đề Thời sự / Podcast / Tên chuyên đề) */}
+      <div
+        style={{
+          position: 'absolute',
+          left: '14px',
+          right: '14px',
+          bottom: '34px',
+          zIndex: 10,
+          background: isNewsOrReportage
+            ? 'linear-gradient(90deg, rgba(185,28,28,0.94) 0%, rgba(15,23,42,0.94) 38%)'
+            : 'linear-gradient(90deg, rgba(2,6,23,0.92) 0%, rgba(15,23,42,0.88) 100%)',
+          borderLeft: `5px solid ${modeMeta.color}`,
+          borderRadius: '8px',
+          padding: '8px 14px',
+        }}
+      >
+        <div style={{ fontSize: '0.68rem', fontWeight: 800, color: '#bae6fd', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+          {activeSegment && isNewsOrReportage ? activeSegment.title : config.episodeTitle}
+        </div>
+        <div
+          style={{
+            fontSize: isVertical ? '0.8rem' : '0.88rem',
+            fontWeight: 600,
+            color: '#f8fafc',
+            marginTop: '2px',
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }}
+        >
+          {liveSubtitle || `${config.mcName} đã sẵn sàng đồng hành cùng quý khán giả.`}
+        </div>
+      </div>
+
+      {/* Dòng chữ chạy chân màn hình (TV Ticker) */}
+      <div
+        style={{
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: '28px',
+          zIndex: 10,
+          background: modeMeta.color,
+          display: 'flex',
+          alignItems: 'center',
+          overflow: 'hidden',
+        }}
+      >
+        <div className="ticker-track">
+          <span className="ticker-item">{config.tickerText}</span>
+          <span className="ticker-item">{config.tickerText}</span>
+          <span className="ticker-item">{config.tickerText}</span>
+        </div>
+      </div>
+
+      {cleanMode && (
+        <button
+          type="button"
+          onClick={onExitCleanMode}
+          style={{
+            position: 'absolute',
+            top: '10px',
+            right: '12px',
+            zIndex: 20,
+            opacity: 0.25,
+            background: '#000',
+            color: '#fff',
+            border: '1px solid #fff',
+            borderRadius: '6px',
+            padding: '3px 8px',
+            fontSize: '0.66rem',
+            cursor: 'pointer',
+          }}
+        >
+          Hiện điều khiển
+        </button>
+      )}
+    </div>
+  );
+});

@@ -1,0 +1,636 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Camera, CameraOff, Maximize2, Mic, MicOff, Monitor, Power, Smartphone } from 'lucide-react';
+import {
+  type AudienceComment,
+  type MediaSegment,
+  type ProductItem,
+  type ServerConfigStatus,
+  type StudioConfig,
+} from './types';
+import { loadStudioConfig, MODE_LABELS, saveStudioConfig } from './services/studioStorage';
+import { StudioGeminiLiveClient } from './services/geminiLive';
+import { resampleTo16kInt16, StudioSimliClient } from './services/simliClient';
+import {
+  fetchFacebookComments,
+  fetchWebAudienceComments,
+  fetchYoutubeComments,
+  isCleanComment,
+} from './services/commentSources';
+import { StudioStage } from './components/StudioStage';
+import { ControlDock } from './components/ControlDock';
+import { AudiencePage } from './components/AudiencePage';
+
+export function App() {
+  const params = new URLSearchParams(window.location.search);
+  const viewMode = params.get('view');
+  const roomParam = params.get('room') || 'main';
+
+  if (viewMode === 'audience') {
+    return <AudiencePage room={roomParam} />;
+  }
+
+  return <StudioHostApp />;
+}
+
+function StudioHostApp() {
+  const [config, setConfig] = useState<StudioConfig>(() => loadStudioConfig());
+  const configRef = useRef(config);
+  configRef.current = config;
+
+  const [serverStatus, setServerStatus] = useState<ServerConfigStatus>({
+    hasSimli: false,
+    hasDefaultFaceId: false,
+    hasYoutube: false,
+    hasFacebook: false,
+    requiresPin: false,
+    hasGeminiEnv: false,
+  });
+
+  const [isLive, setIsLive] = useState(false);
+  const [isConnecting, setIsConnecting] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const isSpeakingRef = useRef(false);
+  isSpeakingRef.current = isSpeaking;
+
+  const [micMuted, setMicMuted] = useState(false);
+  const [cleanMode, setCleanMode] = useState(false);
+  const [liveSubtitle, setLiveSubtitle] = useState('');
+  const [errorBanner, setErrorBanner] = useState('');
+
+  const [simliConnected, setSimliConnected] = useState(false);
+  const [simliStatus, setSimliStatus] = useState('');
+
+  const [hostStream, setHostStream] = useState<MediaStream | null>(null);
+  const [comments, setComments] = useState<AudienceComment[]>([]);
+  const commentsRef = useRef<AudienceComment[]>([]);
+  commentsRef.current = comments;
+  const seenIdsRef = useRef<Set<string>>(new Set());
+
+  const [activeComment, setActiveComment] = useState<AudienceComment | null>(null);
+  const [activeProduct, setActiveProduct] = useState<ProductItem | null>(null);
+  const [activeSegment, setActiveSegment] = useState<MediaSegment | null>(null);
+
+  const [feedStatuses, setFeedStatuses] = useState({
+    youtube: 'Tắt',
+    tiktok: 'Tắt',
+    facebook: 'Tắt',
+  });
+
+  const geminiRef = useRef<StudioGeminiLiveClient | null>(null);
+  const simliRef = useRef<StudioSimliClient | null>(null);
+  const webrtcVideoRef = useRef<HTMLVideoElement | null>(null);
+  const webrtcAudioRef = useRef<HTMLAudioElement | null>(null);
+  const lastSpokenEndRef = useRef<number>(Date.now());
+  const fillerIndexRef = useRef(0);
+  const lastSubtitleTsRef = useRef(0);
+
+  // Lưu cấu hình tự động vào localStorage
+  const updateConfig = useCallback((patch: Partial<StudioConfig>) => {
+    setConfig((prev) => {
+      const next = { ...prev, ...patch };
+      saveStudioConfig(next);
+      return next;
+    });
+  }, []);
+
+  // Kiểm tra trạng thái khóa ẩn trên Vercel (nếu đã deploy)
+  useEffect(() => {
+    fetch('/api/config-status')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d) setServerStatus(d);
+      })
+      .catch(() => {});
+  }, []);
+
+  // Đẩy bình luận mới vào hàng đợi (tự chống trùng + lọc spam)
+  const ingestComments = useCallback((incoming: AudienceComment[]) => {
+    if (!incoming.length) return;
+    const fresh: AudienceComment[] = [];
+    for (const c of incoming) {
+      if (!c?.id || seenIdsRef.current.has(c.id)) continue;
+      if (!isCleanComment(c.text)) continue;
+      seenIdsRef.current.add(c.id);
+      fresh.push(c);
+    }
+    if (!fresh.length) return;
+    setComments((prev) => [...prev, ...fresh].slice(-80));
+  }, []);
+
+  const buildSystemPrompt = useCallback(() => {
+    const c = configRef.current;
+    const meta = MODE_LABELS[c.mode];
+    const prodText =
+      c.products.length > 0
+        ? c.products
+            .map((p) => `- ${p.name} | Giá: ${p.price}${p.promo ? ` | KM: ${p.promo}` : ''} | ${p.description}`)
+            .join('\n')
+        : 'Chưa có danh sách sản phẩm.';
+    const segText =
+      c.segments.length > 0
+        ? c.segments.map((s) => `- [${s.category === 'news' ? 'Thời sự' : 'Phóng sự'}] ${s.title}: ${s.script}`).join('\n')
+        : 'Chưa có kịch bản.';
+
+    return `Bạn là ${c.mcName}, đang dẫn TRỰC TIẾP chương trình "${c.showTitle}" — chủ đề "${c.episodeTitle}".
+CHẾ ĐỘ PHÁT SÓNG: ${meta.label} (${meta.desc}).
+PHONG CÁCH: ${c.mcPersona}
+
+QUY TẮC LÊN SÓNG BẮT BUỘC:
+- Trả lời hoàn toàn bằng tiếng Việt tự nhiên, lưu loát, có cảm xúc như MC truyền hình / livestream chuyên nghiệp.
+- Mỗi lượt trả lời ngắn gọn, súc tích (tối đa khoảng ${c.maxReplySentences} câu) để giữ nhịp chương trình sôi động.
+- Không đọc ký hiệu markdown, dấu sao hay đường dẫn URL.
+- Khi trả lời bình luận khán giả: LUÔN gọi đúng tên khán giả trước ("Dạ chào anh/chị...").
+- Khi là câu hỏi thời sự, giá vàng, thời tiết, tin nóng mới nhất: chủ động dùng Google Search trực tuyến để trả lời chuẩn xác theo thời gian thực.
+- Khi ở chế độ bán hàng: CHỈ báo đúng giá & khuyến mãi trong danh sách sản phẩm bên dưới, tuyệt đối không tự bịa giá.
+- Khi người dẫn chương trình (Host) nói qua micro chen vào: tự nhiên bắt nhịp, đối đáp 2 chiều mượt mà.
+
+DANH SÁCH SẢN PHẨM BÁN HÀNG:
+${prodText}
+
+KỊCH BẢN THỜI SỰ / PHÓNG SỰ:
+${segText}
+
+${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowledgeText}` : ''}`;
+  }, []);
+
+  // Bật / Tắt Camera của Host
+  const toggleHostCamera = useCallback(async () => {
+    if (hostStream) {
+      hostStream.getTracks().forEach((t) => { try { t.stop(); } catch {} });
+      setHostStream(null);
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      setHostStream(stream);
+    } catch (err: any) {
+      setErrorBanner(`Không mở được Camera Host: ${err?.message || err}`);
+    }
+  }, [hostStream]);
+
+  // Gửi lệnh cho MC trả lời 1 bình luận khán giả
+  const cueComment = useCallback((comment: AudienceComment) => {
+    setActiveComment(comment);
+    setComments((prev) => prev.map((x) => (x.id === comment.id ? { ...x, answered: true } : x)));
+    if (geminiRef.current?.connected) {
+      geminiRef.current.sendPrompt(
+        `Khán giả tên "${comment.author}" trên ${comment.platform} vừa bình luận: "${comment.text}". Hãy gọi đúng tên "${comment.author}" và trả lời thật tự nhiên, duyên dáng ngay trên sóng (ngắn gọn tối đa ${configRef.current.maxReplySentences} câu).`,
+        false
+      );
+    }
+  }, []);
+
+  // Phát mục Thời sự / Phóng sự B-roll
+  const playSegment = useCallback((seg: MediaSegment) => {
+    setActiveSegment(seg);
+    setActiveComment(null);
+    if (geminiRef.current?.connected) {
+      geminiRef.current.sendPrompt(
+        `Chuyển sang mục ${seg.category === 'news' ? 'Bản tin Thời sự' : 'Phóng sự'}: "${seg.title}". Yêu cầu: ${seg.script}`,
+        true
+      );
+    }
+  }, []);
+
+  // Ghim & giới thiệu sản phẩm
+  const spotlightProduct = useCallback((prod: ProductItem) => {
+    setActiveProduct(prod);
+    setActiveComment(null);
+    if (geminiRef.current?.connected) {
+      geminiRef.current.sendPrompt(
+        `Hãy giới thiệu hào hứng sản phẩm "${prod.name}", giá ${prod.price}${prod.promo ? `, khuyến mãi ${prod.promo}` : ''}. Mô tả: ${prod.description}.`,
+        true
+      );
+    }
+  }, []);
+
+  // Nút DUY NHẤT: BẮT ĐẦU LÊN SÓNG / DỪNG PHÁT SÓNG
+  const stopBroadcast = useCallback(async () => {
+    setIsLive(false);
+    setIsConnecting(false);
+    setIsSpeaking(false);
+    setSimliConnected(false);
+    setSimliStatus('');
+    if (simliRef.current) {
+      simliRef.current.disconnect();
+      simliRef.current = null;
+    }
+    if (geminiRef.current) {
+      await geminiRef.current.disconnect();
+      geminiRef.current = null;
+    }
+    if (webrtcVideoRef.current) webrtcVideoRef.current.srcObject = null;
+    if (webrtcAudioRef.current) webrtcAudioRef.current.srcObject = null;
+  }, []);
+
+  const startBroadcast = useCallback(async () => {
+    setErrorBanner('');
+    setIsConnecting(true);
+    const c = configRef.current;
+
+    if (!geminiRef.current) geminiRef.current = new StudioGeminiLiveClient();
+    const ok = await geminiRef.current.connect({
+      apiKey: c.geminiApiKey,
+      voiceName: c.mcVoice,
+      systemInstruction: buildSystemPrompt(),
+      useHostMic: true,
+      muted: false,
+      callbacks: {
+        onStateChange: (state, detail) => {
+          if (state === 'connected') {
+            setIsLive(true);
+            setIsConnecting(false);
+            lastSpokenEndRef.current = Date.now();
+            setLiveSubtitle('Đã lên sóng trực tiếp! MC AI đang mở đầu chương trình...');
+            setTimeout(() => {
+              geminiRef.current?.sendPrompt(
+                `Hãy nói 1-2 câu mở đầu chào mừng khán giả đến với chương trình "${c.showTitle}" — chủ đề "${c.episodeTitle}" và mời mọi người gửi bình luận tương tác.`,
+                false
+              );
+            }, 300);
+          } else if (state === 'error') {
+            setIsLive(false);
+            setIsConnecting(false);
+            if (detail) setErrorBanner(detail);
+          } else if (state === 'idle') {
+            setIsLive(false);
+          }
+        },
+        onSpeakingChange: (speaking) => {
+          setIsSpeaking(speaking);
+          if (!speaking) {
+            lastSpokenEndRef.current = Date.now();
+          }
+        },
+        onModelTranscript: (text, isFinal) => {
+          const now = performance.now();
+          if (isFinal || now - lastSubtitleTsRef.current >= 140) {
+            lastSubtitleTsRef.current = now;
+            setLiveSubtitle(text);
+          }
+        },
+        onOutputAudioChunk: (float32, sampleRate) => {
+          if (simliRef.current) {
+            simliRef.current.sendPcm16k(resampleTo16kInt16(float32, sampleRate));
+          }
+        },
+        onInterrupt: () => {
+          simliRef.current?.clearBuffer();
+        },
+        onError: (msg) => setErrorBanner(msg),
+      },
+    });
+
+    if (!ok) {
+      setIsConnecting(false);
+      return;
+    }
+
+    // Tự kết nối Simli HD nếu được chọn (nếu lỗi/hết phút → tự dự phòng mượt về 2 Video Nghe/Nói!)
+    const useServerProxy = serverStatus.hasSimli && !c.simliApiKey.trim();
+    if (c.mcEngine === 'simli_hd' && (useServerProxy || (c.simliApiKey.trim() && c.simliFaceId.trim()))) {
+      const simli = new StudioSimliClient();
+      simliRef.current = simli;
+      void simli.connect({
+        useServerProxy,
+        hostPin: c.hostPin,
+        apiKey: c.simliApiKey,
+        faceId: c.simliFaceId,
+        onVideoStream: (stream) => {
+          if (webrtcVideoRef.current) {
+            webrtcVideoRef.current.srcObject = stream;
+            webrtcVideoRef.current.play().catch(() => {});
+          }
+          setSimliConnected(true);
+        },
+        onAudioStream: (stream) => {
+          if (webrtcAudioRef.current) {
+            webrtcAudioRef.current.srcObject = stream;
+            webrtcAudioRef.current
+              .play()
+              .then(() => geminiRef.current?.setMuted(true))
+              .catch(() => geminiRef.current?.setMuted(false));
+          }
+        },
+        onStatus: (state, detail) => {
+          setSimliStatus(detail || '');
+          if (state === 'error') {
+            setSimliConnected(false);
+            geminiRef.current?.setMuted(false);
+          }
+        },
+      });
+    } else if (c.mcEngine === 'simli_hd') {
+      setSimliStatus('Tự dùng 2 Video (chưa nhập Simli Key)');
+    }
+  }, [buildSystemPrompt, serverStatus.hasSimli]);
+
+  // ─── KẾT NỐI ĐỌC BÌNH LUẬN TỰ ĐỘNG (YouTube + Facebook + TikTok Bridge + Web Audience) ───
+  useEffect(() => {
+    // 1. Web Audience BroadcastChannel (tức thì trên cùng máy)
+    let bc: BroadcastChannel | null = null;
+    try {
+      if (typeof BroadcastChannel !== 'undefined') {
+        bc = new BroadcastChannel(`ai_live_studio_audience_${config.audienceRoom || 'main'}`);
+        bc.onmessage = (ev) => {
+          if (ev.data?.text) ingestComments([ev.data]);
+        };
+      }
+    } catch {}
+
+    // 2. Web Audience Serverless polling
+    let lastWebTs = Date.now() - 60_000;
+    const webTimer = window.setInterval(async () => {
+      const list = await fetchWebAudienceComments(config.audienceRoom || 'main', lastWebTs);
+      if (list.length > 0) {
+        lastWebTs = Math.max(...list.map((x) => x.timestamp));
+        ingestComments(list);
+      }
+    }, 4000);
+
+    return () => {
+      bc?.close();
+      window.clearInterval(webTimer);
+    };
+  }, [config.audienceRoom, ingestComments]);
+
+  // YouTube Live polling
+  useEffect(() => {
+    if (!config.youtubeEnabled || !config.youtubeUrl.trim()) {
+      setFeedStatuses((s) => ({ ...s, youtube: 'Tắt' }));
+      return;
+    }
+    let cancelled = false;
+    let liveChatId = '';
+    let pageToken = '';
+    let timer = 0;
+
+    const poll = async () => {
+      if (cancelled) return;
+      const res = await fetchYoutubeComments({
+        videoUrl: config.youtubeUrl,
+        apiKey: config.youtubeApiKey || undefined,
+        liveChatId,
+        pageToken,
+      });
+      if (cancelled) return;
+      if (res.error) {
+        setFeedStatuses((s) => ({ ...s, youtube: 'Lỗi kết nối' }));
+        timer = window.setTimeout(poll, 10000);
+        return;
+      }
+      liveChatId = res.liveChatId;
+      pageToken = res.nextPageToken;
+      setFeedStatuses((s) => ({ ...s, youtube: '🟢 Đang hút' }));
+      ingestComments(res.comments);
+      timer = window.setTimeout(poll, res.pollingIntervalMillis);
+    };
+    void poll();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [config.youtubeEnabled, config.youtubeUrl, config.youtubeApiKey, ingestComments]);
+
+  // Facebook Fanpage Live polling
+  useEffect(() => {
+    if (!config.facebookEnabled || !config.facebookLiveVideoId.trim()) {
+      setFeedStatuses((s) => ({ ...s, facebook: 'Tắt' }));
+      return;
+    }
+    let cancelled = false;
+    const poll = async () => {
+      if (cancelled) return;
+      const res = await fetchFacebookComments({
+        liveVideoId: config.facebookLiveVideoId,
+        accessToken: config.facebookAccessToken || undefined,
+      });
+      if (cancelled) return;
+      if (res.error) {
+        setFeedStatuses((s) => ({ ...s, facebook: 'Lỗi Token/ID' }));
+      } else {
+        setFeedStatuses((s) => ({ ...s, facebook: '🟢 Đang hút' }));
+        ingestComments(res.comments);
+      }
+    };
+    void poll();
+    const id = window.setInterval(poll, 6000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [config.facebookEnabled, config.facebookLiveVideoId, config.facebookAccessToken, ingestComments]);
+
+  // TikTok Live local bridge WebSocket
+  useEffect(() => {
+    if (!config.tiktokEnabled || !config.tiktokBridgeUrl.trim()) {
+      setFeedStatuses((s) => ({ ...s, tiktok: 'Tắt' }));
+      return;
+    }
+    let ws: WebSocket | null = null;
+    try {
+      ws = new WebSocket(config.tiktokBridgeUrl.trim());
+      setFeedStatuses((s) => ({ ...s, tiktok: 'Đang nối...' }));
+      ws.onopen = () => setFeedStatuses((s) => ({ ...s, tiktok: '🟢 Đang hút' }));
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(String(ev.data || '{}'));
+          if (msg?.text && msg?.author) {
+            ingestComments([
+              {
+                id: msg.id || `tt_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                author: String(msg.author),
+                text: String(msg.text),
+                platform: 'tiktok',
+                timestamp: Date.now(),
+              },
+            ]);
+          }
+        } catch {}
+      };
+      ws.onerror = () => setFeedStatuses((s) => ({ ...s, tiktok: 'Chưa mở file .bat' }));
+      ws.onclose = () => setFeedStatuses((s) => ({ ...s, tiktok: 'Ngắt cầu nối' }));
+    } catch {
+      setFeedStatuses((s) => ({ ...s, tiktok: 'Sai URL' }));
+    }
+    return () => { try { ws?.close(); } catch {} };
+  }, [config.tiktokEnabled, config.tiktokBridgeUrl, ingestComments]);
+
+  // ─── BỘ MÁY TỰ ĐỘNG 100% (AUTO-PILOT): TỰ TRẢ LỜI BÌNH LUẬN + TỰ CHỐNG CHẾT SÓNG ───
+  useEffect(() => {
+    if (!isLive || !config.autoPilotEnabled) return;
+    const timer = window.setInterval(() => {
+      if (!geminiRef.current?.connected || isSpeakingRef.current) return;
+      const idleMs = Date.now() - lastSpokenEndRef.current;
+      if (idleMs < 1800) return;
+
+      const nextComment = commentsRef.current.find((c) => !c.answered && !c.skipped);
+      if (nextComment) {
+        lastSpokenEndRef.current = Date.now();
+        cueComment(nextComment);
+        return;
+      }
+
+      // Khi vắng bình luận quá autoFillerSeconds → tự dẫn tiếp để không bao giờ chết sóng!
+      const fillerThreshold = Math.max(8, configRef.current.autoFillerSeconds) * 1000;
+      if (idleMs >= fillerThreshold) {
+        lastSpokenEndRef.current = Date.now();
+        const c = configRef.current;
+        if (c.mode === 'sales' && c.products.length > 0) {
+          const p = c.products[fillerIndexRef.current % c.products.length];
+          fillerIndexRef.current += 1;
+          spotlightProduct(p);
+        } else if ((c.mode === 'news' || c.mode === 'reportage') && c.segments.length > 0) {
+          const s = c.segments[fillerIndexRef.current % c.segments.length];
+          fillerIndexRef.current += 1;
+          playSegment(s);
+        } else {
+          setActiveComment(null);
+          geminiRef.current.sendPrompt(
+            'Hiện chưa có bình luận mới. Hãy kể ngắn gọn 1 chia sẻ thú vị liên quan chủ đề chương trình và mời khán giả để lại câu hỏi tương tác ngay nhé.',
+            false
+          );
+        }
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [isLive, config.autoPilotEnabled, cueComment, playSegment, spotlightProduct]);
+
+  useEffect(() => {
+    return () => {
+      void stopBroadcast();
+      if (hostStream) hostStream.getTracks().forEach((t) => { try { t.stop(); } catch {} });
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <div className={`studio-shell ${cleanMode ? 'clean-mode' : ''}`}>
+      <div className="stage-wrap">
+        {/* Thanh công cụ phía trên sân khấu */}
+        {!cleanMode && (
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '8px',
+              background: '#0d1323',
+              border: '1px solid rgba(148,163,184,0.16)',
+              borderRadius: '14px',
+              padding: '9px 12px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className={`studio-btn ${isLive ? 'danger' : 'emerald'}`}
+                disabled={isConnecting}
+                onClick={() => (isLive ? void stopBroadcast() : void startBroadcast())}
+                style={{ padding: '8px 16px', fontSize: '0.84rem' }}
+              >
+                <Power size={15} />
+                {isConnecting ? 'Đang kết nối...' : isLive ? 'Dừng phát sóng' : 'Bắt đầu lên sóng'}
+              </button>
+
+              <button
+                type="button"
+                className="studio-btn"
+                onClick={() => {
+                  const next = !micMuted;
+                  setMicMuted(next);
+                  geminiRef.current?.setMicMuted(next);
+                }}
+              >
+                {micMuted ? <MicOff size={14} color="#f87171" /> : <Mic size={14} color="#34d399" />}
+                {micMuted ? 'Micro TẮT' : 'Micro Host'}
+              </button>
+
+              <button type="button" className="studio-btn" onClick={() => void toggleHostCamera()}>
+                {hostStream ? <Camera size={14} color="#38bdf8" /> : <CameraOff size={14} />}
+                {hostStream ? 'Camera BẬT' : 'Camera Host'}
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <button
+                type="button"
+                className="studio-btn"
+                onClick={() => updateConfig({ aspectRatio: config.aspectRatio === '16:9' ? '9:16' : '16:9' })}
+                title="Đổi khung ngang (YouTube/Facebook) hoặc dọc (TikTok)"
+              >
+                {config.aspectRatio === '16:9' ? <Monitor size={14} /> : <Smartphone size={14} />}
+                {config.aspectRatio}
+              </button>
+              <button
+                type="button"
+                className="studio-btn primary"
+                onClick={() => setCleanMode(true)}
+                title="Ẩn toàn bộ bảng điều khiển để phát thẳng lên OBS / TikTok / YouTube"
+              >
+                <Maximize2 size={14} /> Lên sóng sạch
+              </button>
+            </div>
+          </div>
+        )}
+
+        {!cleanMode && errorBanner && (
+          <div style={{ background: 'rgba(220,38,38,0.16)', border: '1px solid rgba(248,113,113,0.45)', color: '#fecaca', padding: '8px 12px', borderRadius: '10px', fontSize: '0.79rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+            <span>⚠️ {errorBanner}</span>
+            <button type="button" className="studio-btn" style={{ padding: '2px 8px', fontSize: '0.7rem' }} onClick={() => setErrorBanner('')}>Đóng</button>
+          </div>
+        )}
+
+        <StudioStage
+          config={config}
+          isLive={isLive}
+          isSpeaking={isSpeaking}
+          liveSubtitle={liveSubtitle}
+          activeComment={activeComment}
+          activeProduct={activeProduct}
+          activeSegment={activeSegment}
+          simliConnected={simliConnected}
+          simliStatus={simliStatus}
+          hostStream={hostStream}
+          webrtcVideoRef={webrtcVideoRef}
+          webrtcAudioRef={webrtcAudioRef}
+          cleanMode={cleanMode}
+          onExitCleanMode={() => setCleanMode(false)}
+        />
+      </div>
+
+      {!cleanMode && (
+        <ControlDock
+          config={config}
+          serverStatus={serverStatus}
+          onChange={updateConfig}
+          comments={comments}
+          onCueComment={cueComment}
+          onSkipComment={(id) => setComments((prev) => prev.map((x) => (x.id === id ? { ...x, skipped: true } : x)))}
+          onClearComments={() => {
+            seenIdsRef.current.clear();
+            setComments([]);
+            setActiveComment(null);
+          }}
+          onAddManualComment={(author, text) =>
+            ingestComments([
+              {
+                id: `manual_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                author,
+                text,
+                platform: 'web',
+                timestamp: Date.now(),
+              },
+            ])
+          }
+          onPlaySegment={playSegment}
+          onSpotlightProduct={spotlightProduct}
+          feedStatuses={feedStatuses}
+        />
+      )}
+    </div>
+  );
+}
+
+export default App;
