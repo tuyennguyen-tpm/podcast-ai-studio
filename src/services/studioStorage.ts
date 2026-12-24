@@ -44,7 +44,7 @@ export const DEFAULT_STUDIO_CONFIG: StudioConfig = {
   mcName: 'MC Minh Anh AI',
   mcPersona: 'Duyên dáng, tự nhiên, giọng truyền cảm, phản xạ thông minh như biên tập viên truyền hình chuyên nghiệp.',
   mcVoice: 'Aoede',
-  mcEngine: 'dual_video',
+  mcEngine: 'simli_hd',
   idleVideoUrl: '',
   speakingVideoUrl: '',
   avatarImageUrl: '',

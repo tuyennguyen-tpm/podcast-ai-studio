@@ -514,11 +514,23 @@ export const ControlDock: React.FC<ControlDockProps> = ({
 
             <div style={{ borderTop: '1px solid rgba(148,163,184,0.16)', paddingTop: '8px', display: 'flex', flexDirection: 'column', gap: '7px' }}>
               <div style={{ fontSize: '0.75rem', fontWeight: 800, color: '#7dd3fc' }}>🔑 Khóa API (lưu riêng trong trình duyệt máy Host)</div>
-              <input type="password" className="studio-input" placeholder="Gemini API Key..." value={config.geminiApiKey} onChange={(e) => onChange({ geminiApiKey: e.target.value })} />
-              <input type="password" className="studio-input" placeholder={serverStatus.hasSimli ? 'Simli Key đã ẩn trên Vercel (để trống)' : 'Simli API Key (nếu chưa gắn Vercel)...'} value={config.simliApiKey} onChange={(e) => onChange({ simliApiKey: e.target.value })} />
-              <input className="studio-input" placeholder="Simli Face ID (UUID)..." value={config.simliFaceId} onChange={(e) => onChange({ simliFaceId: e.target.value })} />
+              <div>
+                <label className="field-label">1. Google Gemini API Key (bắt buộc để AI nói chuyện)</label>
+                <input type="password" className="studio-input" placeholder="Dán mã AIza..." value={config.geminiApiKey} onChange={(e) => onChange({ geminiApiKey: e.target.value })} />
+              </div>
+              <div>
+                <label className="field-label">2. Simli API Key (để MC lên hình video HD)</label>
+                <input type="password" className="studio-input" placeholder={serverStatus.hasSimli ? 'Đã ẩn an toàn trên Vercel (có thể để trống)' : 'Dán Simli API Key...'} value={config.simliApiKey} onChange={(e) => onChange({ simliApiKey: e.target.value })} />
+              </div>
+              <div>
+                <label className="field-label">3. Simli Face ID (mã khuôn mặt UUID)</label>
+                <input className="studio-input" placeholder="Ví dụ: 084479bf-de7c-4df0-8d9c-..." value={config.simliFaceId} onChange={(e) => onChange({ simliFaceId: e.target.value })} />
+              </div>
               {serverStatus.requiresPin && (
-                <input type="password" className="studio-input" placeholder="Mã khóa Host PIN..." value={config.hostPin} onChange={(e) => onChange({ hostPin: e.target.value })} />
+                <div>
+                  <label className="field-label">Mã khóa Host PIN</label>
+                  <input type="password" className="studio-input" placeholder="Nhập Host PIN..." value={config.hostPin} onChange={(e) => onChange({ hostPin: e.target.value })} />
+                </div>
               )}
             </div>
 

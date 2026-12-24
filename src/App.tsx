@@ -237,7 +237,10 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
       muted: false,
       callbacks: {
         onStateChange: (state, detail) => {
-          if (state === 'connected') {
+          if (state === 'connecting') {
+            setIsConnecting(true);
+            if (detail) setLiveSubtitle(detail);
+          } else if (state === 'connected') {
             setIsLive(true);
             setIsConnecting(false);
             lastSpokenEndRef.current = Date.now();
@@ -251,7 +254,10 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
           } else if (state === 'error') {
             setIsLive(false);
             setIsConnecting(false);
-            if (detail) setErrorBanner(detail);
+            if (detail) {
+              setErrorBanner(detail);
+              setLiveSubtitle(detail);
+            }
           } else if (state === 'idle') {
             setIsLive(false);
           }
@@ -286,9 +292,15 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
       return;
     }
 
-    // Tự kết nối Simli HD nếu được chọn (nếu lỗi/hết phút → tự dự phòng mượt về 2 Video Nghe/Nói!)
+    // Tự động bật Simli HD nếu người dùng chọn Simli HOẶC đã dán Key+FaceID mà chưa có 2 Video
     const useServerProxy = serverStatus.hasSimli && !c.simliApiKey.trim();
-    if (c.mcEngine === 'simli_hd' && (useServerProxy || (c.simliApiKey.trim() && c.simliFaceId.trim()))) {
+    const hasLocalSimli = Boolean(c.simliApiKey.trim() && c.simliFaceId.trim());
+    const hasDualVideos = Boolean(c.idleVideoUrl.trim() || c.speakingVideoUrl.trim());
+    const shouldStartSimli =
+      (c.mcEngine === 'simli_hd' && (useServerProxy || hasLocalSimli)) ||
+      (c.mcEngine === 'dual_video' && !hasDualVideos && (useServerProxy || hasLocalSimli));
+
+    if (shouldStartSimli) {
       const simli = new StudioSimliClient();
       simliRef.current = simli;
       void simli.connect({

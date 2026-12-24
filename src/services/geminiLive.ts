@@ -37,7 +37,12 @@ const FALLBACK_MODELS = [
   'gemini-2.5-flash-native-audio-preview-09-2025',
   'gemini-2.5-flash-native-audio-latest',
   'gemini-live-2.5-flash-preview',
+  'gemini-2.0-flash-live-001',
 ];
+
+const CACHED_MODEL_KEY = 'studio_live_model_v1';
+const CACHED_TIER_KEY = 'studio_live_tier_v1';
+type ConnectTier = 'full' | 'basic' | 'compat';
 
 function downsampleTo16kInt16(float32Data: Float32Array, inputSampleRate: number): Int16Array {
   const targetRate = 16000;
@@ -178,18 +183,39 @@ export class StudioGeminiLiveClient {
     }
 
     const ai = new GoogleGenAI({ apiKey });
+    const cachedModel = localStorage.getItem(CACHED_MODEL_KEY)?.trim() || '';
+    const cachedTier = (localStorage.getItem(CACHED_TIER_KEY)?.trim() || '') as ConnectTier | '';
+    const candidateModels = cachedModel
+      ? [cachedModel, ...FALLBACK_MODELS.filter((m) => m !== cachedModel)]
+      : FALLBACK_MODELS;
+    const defaultTiers: ConnectTier[] = ['full', 'basic', 'compat'];
+    const orderedTiers: ConnectTier[] =
+      cachedTier && defaultTiers.includes(cachedTier)
+        ? [cachedTier, ...defaultTiers.filter((t) => t !== cachedTier)]
+        : defaultTiers;
+
     let lastError = '';
 
-    for (const model of FALLBACK_MODELS) {
+    for (const model of candidateModels) {
       if (this.isDisconnecting) return false;
-      try {
-        this.session = await this.openSession(ai, model, options);
-        this.isConnected = true;
-        break;
-      } catch (err: any) {
-        lastError = err?.message || String(err);
-        if (/API key|403|401|invalid|leaked/i.test(lastError)) break;
+      for (const tier of orderedTiers) {
+        if (this.isDisconnecting) return false;
+        this.callbacks.onStateChange?.('connecting', `Đang kết nối AI (${model.replace('gemini-', '').slice(0, 22)} • ${tier})...`);
+        try {
+          this.session = await this.openSession(ai, model, options, tier);
+          this.isConnected = true;
+          localStorage.setItem(CACHED_MODEL_KEY, model);
+          localStorage.setItem(CACHED_TIER_KEY, tier);
+          console.log(`[StudioGeminiLive] Kết nối thành công ${model} (${tier})`);
+          break;
+        } catch (err: any) {
+          lastError = err?.message || String(err);
+          console.warn(`[StudioGeminiLive] ${model} (${tier}) lỗi:`, lastError);
+          if (/API key|403|401|invalid|leaked/i.test(lastError)) break;
+        }
       }
+      if (this.session && this.isConnected) break;
+      if (/API key|403|401|invalid|leaked/i.test(lastError)) break;
     }
 
     if (!this.session || !this.isConnected) {
@@ -215,7 +241,8 @@ export class StudioGeminiLiveClient {
   private openSession(
     ai: GoogleGenAI,
     model: string,
-    options: GeminiLiveOptions
+    options: GeminiLiveOptions,
+    tier: ConnectTier = 'full'
   ): Promise<Session> {
     return new Promise((resolve, reject) => {
       let settled = false;
@@ -224,38 +251,45 @@ export class StudioGeminiLiveClient {
         if (!settled) {
           settled = true;
           try { localSession?.close(); } catch {}
-          reject(new Error(`Timeout kết nối ${model}`));
+          reject(new Error(`Timeout kết nối ${model} (${tier})`));
         }
-      }, 6000);
+      }, 4500);
+
+      const liveConfig: Record<string, any> = {
+        responseModalities: [Modality.AUDIO],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: { voiceName: options.voiceName },
+          },
+        },
+        outputAudioTranscription: {},
+        systemInstruction: { parts: [{ text: options.systemInstruction }] },
+      };
+
+      if (tier === 'full' || tier === 'basic') {
+        liveConfig.inputAudioTranscription = {};
+        liveConfig.tools = [{ googleSearch: {} }];
+        liveConfig.thinkingConfig = { thinkingBudget: 0 };
+        liveConfig.realtimeInputConfig = {
+          activityHandling: ActivityHandling.START_OF_ACTIVITY_INTERRUPTS,
+          automaticActivityDetection: {
+            startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_HIGH,
+            endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW,
+            prefixPaddingMs: 200,
+            silenceDurationMs: 650,
+          },
+        };
+      }
+
+      if (tier === 'full') {
+        liveConfig.contextWindowCompression = { slidingWindow: {} };
+        liveConfig.sessionResumption = this.resumptionHandle ? { handle: this.resumptionHandle } : {};
+      }
 
       ai.live
         .connect({
           model,
-          config: {
-            responseModalities: [Modality.AUDIO],
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: { voiceName: options.voiceName },
-              },
-            },
-            inputAudioTranscription: {},
-            outputAudioTranscription: {},
-            systemInstruction: { parts: [{ text: options.systemInstruction }] },
-            // Bật Google Search trực tuyến để MC đọc tin Thời sự & trả lời mọi câu hỏi ngoài lề thời gian thực
-            tools: [{ googleSearch: {} }],
-            thinkingConfig: { thinkingBudget: 0 },
-            realtimeInputConfig: {
-              activityHandling: ActivityHandling.START_OF_ACTIVITY_INTERRUPTS,
-              automaticActivityDetection: {
-                startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_HIGH,
-                endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW,
-                prefixPaddingMs: 200,
-                silenceDurationMs: 650,
-              },
-            },
-            contextWindowCompression: { slidingWindow: {} },
-            sessionResumption: this.resumptionHandle ? { handle: this.resumptionHandle } : {},
-          },
+          config: liveConfig,
           callbacks: {
             onmessage: (msg: LiveServerMessage) => {
               if (!settled && msg.setupComplete) {
