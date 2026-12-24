@@ -37,6 +37,13 @@ interface ControlDockProps {
 
 type DockTab = 'queue' | 'program' | 'news' | 'sales' | 'settings';
 
+const MODE_DEFAULT_BACKDROP: Record<ShowMode, StudioConfig['backdropId']> = {
+  podcast: 'podcast_warm',
+  news: 'news_tv',
+  reportage: 'cinema_doc',
+  sales: 'sales_vip',
+};
+
 export const ControlDock: React.FC<ControlDockProps> = ({
   config,
   serverStatus,
@@ -281,7 +288,15 @@ export const ControlDock: React.FC<ControlDockProps> = ({
                   <button
                     key={m}
                     type="button"
-                    onClick={() => onChange({ mode: m })}
+                    onClick={() =>
+                      onChange({
+                        mode: m,
+                        backdropId: MODE_DEFAULT_BACKDROP[m],
+                        // Giữ bật tách nền tự động để Host & MC lập tức hòa vào phông nền mới của chương trình!
+                        hostBgMode: config.hostBgMode === 'off' ? 'remove' : config.hostBgMode,
+                        mcBgMode: config.mcBgMode === 'off' ? 'remove' : config.mcBgMode,
+                      })
+                    }
                     style={{
                       textAlign: 'left',
                       padding: '9px 10px',
@@ -292,12 +307,53 @@ export const ControlDock: React.FC<ControlDockProps> = ({
                       cursor: 'pointer',
                     }}
                   >
-                    <div style={{ fontSize: '0.77rem', fontWeight: 800 }}>{meta.label}</div>
+                    <div style={{ fontSize: '0.77rem', fontWeight: 800 }}>{active ? '✓ ' : ''}{meta.label}</div>
                     <div style={{ fontSize: '0.67rem', color: '#94a3b8', marginTop: '3px', lineHeight: 1.3 }}>{meta.desc}</div>
                   </button>
                 );
               })}
             </div>
+
+            {/* Nút tải ảnh nền riêng nhanh ngay dưới 4 loại chương trình */}
+            <label
+              className="studio-btn primary"
+              style={{ width: '100%', padding: '7px 10px', fontSize: '0.76rem', cursor: 'pointer' }}
+            >
+              📤 Tải ảnh phông nền riêng của bạn (tự tách nền Host &amp; MC)
+              <input
+                type="file"
+                accept="image/*"
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!file || !file.type.startsWith('image/')) return;
+                  const reader = new FileReader();
+                  reader.onload = () => {
+                    const img = new Image();
+                    img.onload = () => {
+                      const maxW = 1280;
+                      const scale = Math.min(1, maxW / (img.width || 1));
+                      const canvas = document.createElement('canvas');
+                      canvas.width = Math.max(1, Math.round(img.width * scale));
+                      canvas.height = Math.max(1, Math.round(img.height * scale));
+                      const ctx = canvas.getContext('2d');
+                      if (ctx) {
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        onChange({
+                          customBackdropUrl: canvas.toDataURL('image/jpeg', 0.84),
+                          backdropId: 'custom',
+                          hostBgMode: 'remove',
+                          mcBgMode: 'remove',
+                        });
+                      }
+                    };
+                    img.src = String(reader.result || '');
+                  };
+                  reader.readAsDataURL(file);
+                }}
+              />
+            </label>
 
             {/* Bộ chọn Phông nền trường quay đa mẫu */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
