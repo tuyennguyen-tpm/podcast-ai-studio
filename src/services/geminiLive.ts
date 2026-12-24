@@ -252,14 +252,24 @@ export class StudioGeminiLiveClient {
   ): Promise<Session> {
     return new Promise((resolve, reject) => {
       let settled = false;
+      let setupDone = false;
       let localSession: Session | null = null;
+
+      const tryResolve = () => {
+        if (!settled && localSession && setupDone) {
+          settled = true;
+          window.clearTimeout(timer);
+          resolve(localSession);
+        }
+      };
+
       const timer = window.setTimeout(() => {
         if (!settled) {
           settled = true;
           try { localSession?.close(); } catch {}
           reject(new Error(`Timeout kết nối ${model} (${tier})`));
         }
-      }, 3800);
+      }, 4500);
 
       const liveConfig: Record<string, any> = {
         responseModalities: [Modality.AUDIO],
@@ -298,10 +308,9 @@ export class StudioGeminiLiveClient {
           config: liveConfig,
           callbacks: {
             onmessage: (msg: LiveServerMessage) => {
-              if (!settled && msg.setupComplete) {
-                settled = true;
-                window.clearTimeout(timer);
-                if (localSession) resolve(localSession);
+              if (msg.setupComplete) {
+                setupDone = true;
+                tryResolve();
               }
               this.handleMessage(msg);
             },
@@ -330,13 +339,16 @@ export class StudioGeminiLiveClient {
         })
         .then((sess) => {
           localSession = sess;
+          // Nếu setupComplete đã tới trước khi .then() trả về sess → resolve ngay lập tức!
+          tryResolve();
+          // Dự phòng nếu server không gửi setupComplete riêng
           window.setTimeout(() => {
             if (!settled) {
               settled = true;
               window.clearTimeout(timer);
               resolve(sess);
             }
-          }, 1500);
+          }, 1200);
         })
         .catch((err) => {
           if (!settled) {
