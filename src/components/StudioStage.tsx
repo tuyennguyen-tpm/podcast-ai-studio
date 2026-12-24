@@ -460,29 +460,110 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
             </div>
           )}
 
-          {/* Thẻ Sản phẩm nổi trực tiếp ở chế độ Livestream Bán hàng */}
+          {/* Thẻ Sản phẩm nổi trực tiếp + Kệ 2-3 sản phẩm ở chế độ Livestream Bán hàng */}
           {config.mode === 'sales' && activeProduct && (
             <div
               style={{
                 position: 'absolute',
                 top: '12px',
                 left: '12px',
-                maxWidth: '250px',
-                background: 'rgba(15, 23, 42, 0.92)',
-                border: '1.5px solid #fb923c',
-                borderRadius: '12px',
-                padding: '9px 11px',
-                zIndex: 7,
+                width: isVertical ? '176px' : '230px',
+                background: 'rgba(15, 23, 42, 0.94)',
+                border: '2px solid #fb923c',
+                borderRadius: '14px',
+                overflow: 'hidden',
+                boxShadow: '0 14px 32px rgba(0,0,0,0.6)',
+                zIndex: 9,
               }}
             >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.68rem', fontWeight: 800, color: '#fdba74' }}>
-                <ShoppingBag size={13} /> ĐANG GIỚI THIỆU
-              </div>
-              <div style={{ fontWeight: 800, fontSize: '0.88rem', marginTop: '3px' }}>{activeProduct.name}</div>
-              <div style={{ fontWeight: 900, fontSize: '1.05rem', color: '#fb923c', marginTop: '2px' }}>{activeProduct.price}</div>
-              {activeProduct.promo && (
-                <div style={{ fontSize: '0.7rem', color: '#6ee7b7', marginTop: '2px' }}>🎁 {activeProduct.promo}</div>
+              {activeProduct.imageUrl && (
+                <div style={{ position: 'relative', width: '100%', height: isVertical ? '110px' : '140px', background: '#fff' }}>
+                  <img
+                    src={activeProduct.imageUrl}
+                    alt={activeProduct.name}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                  />
+                  <span
+                    style={{
+                      position: 'absolute',
+                      top: '6px',
+                      left: '6px',
+                      background: '#dc2626',
+                      color: '#fff',
+                      fontSize: '0.64rem',
+                      fontWeight: 900,
+                      padding: '2px 7px',
+                      borderRadius: '6px',
+                    }}
+                  >
+                    MÃ {activeProduct.code || 'SP1'}
+                  </span>
+                </div>
               )}
+              <div style={{ padding: '9px 11px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.64rem', fontWeight: 800, color: '#fdba74' }}>
+                  <ShoppingBag size={12} /> {!activeProduct.imageUrl ? `MÃ ${activeProduct.code || 'SP1'} • ` : ''}ĐANG CHÀO BÁN
+                </div>
+                <div style={{ fontWeight: 800, fontSize: '0.84rem', marginTop: '2px', lineHeight: 1.25 }}>{activeProduct.name}</div>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '3px' }}>
+                  <span style={{ fontWeight: 900, fontSize: '1.08rem', color: '#fb923c' }}>{activeProduct.price}</span>
+                  {activeProduct.originalPrice && (
+                    <span style={{ fontSize: '0.72rem', color: '#94a3b8', textDecoration: 'line-through' }}>
+                      {activeProduct.originalPrice}
+                    </span>
+                  )}
+                </div>
+                {activeProduct.promo && (
+                  <div style={{ fontSize: '0.69rem', color: '#6ee7b7', marginTop: '2px', fontWeight: 700 }}>🎁 {activeProduct.promo}</div>
+                )}
+                {activeProduct.stockNote && (
+                  <div style={{ fontSize: '0.67rem', color: '#fde68a', marginTop: '2px' }}>🔥 {activeProduct.stockNote}</div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Kệ mini hiển thị đồng thời tối đa 3 sản phẩm ở góc phải (Sales mode) */}
+          {config.mode === 'sales' && config.products.length > 1 && !isVertical && (
+            <div
+              style={{
+                position: 'absolute',
+                top: '12px',
+                right: '12px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '6px',
+                zIndex: 9,
+                maxWidth: '150px',
+              }}
+            >
+              {config.products.slice(0, 3).map((p, idx) => {
+                const isAct = activeProduct?.id === p.id;
+                return (
+                  <div
+                    key={p.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      background: isAct ? 'rgba(234,88,12,0.92)' : 'rgba(2,6,23,0.82)',
+                      border: isAct ? '1.5px solid #fed7aa' : '1px solid rgba(148,163,184,0.3)',
+                      borderRadius: '9px',
+                      padding: '4px 6px',
+                    }}
+                  >
+                    {p.imageUrl && (
+                      <img src={p.imageUrl} alt={p.name} style={{ width: '30px', height: '30px', borderRadius: '5px', objectFit: 'cover', flexShrink: 0, background: '#fff' }} />
+                    )}
+                    <div style={{ minWidth: 0, lineHeight: 1.2 }}>
+                      <div style={{ fontSize: '0.6rem', fontWeight: 900, color: '#fff' }}>{p.code || `SP${idx + 1}`}</div>
+                      <div style={{ fontSize: '0.66rem', fontWeight: 700, color: '#fde68a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {p.price}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
 

@@ -18,9 +18,13 @@ export interface AudienceComment {
 
 export interface ProductItem {
   id: string;
+  /** Mã chốt đơn ngắn gọn (VD: SP1, SP2, SP3) để khách chỉ cần gõ mã */
+  code?: string;
   name: string;
   price: string;
+  originalPrice?: string;
   promo?: string;
+  stockNote?: string;
   description: string;
   imageUrl?: string;
 }

@@ -123,7 +123,10 @@ function StudioHostApp() {
     const prodText =
       c.products.length > 0
         ? c.products
-            .map((p) => `- ${p.name} | Giá: ${p.price}${p.promo ? ` | KM: ${p.promo}` : ''} | ${p.description}`)
+            .map(
+              (p, i) =>
+                `- [MÃ ${p.code || `SP${i + 1}`}] ${p.name} | Giá live: ${p.price}${p.originalPrice ? ` (giá gốc ${p.originalPrice})` : ''}${p.promo ? ` | KM: ${p.promo}` : ''}${p.stockNote ? ` | Tồn/suất: ${p.stockNote}` : ''} | ${p.description}`
+            )
             .join('\n')
         : 'Chưa có danh sách sản phẩm.';
     const segText =
@@ -141,7 +144,7 @@ QUY TẮC LÊN SÓNG BẮT BUỘC:
 - Không đọc ký hiệu markdown, dấu sao hay đường dẫn URL.
 - Khi trả lời bình luận khán giả: LUÔN gọi đúng tên khán giả trước ("Dạ chào anh/chị...").
 - Khi là câu hỏi thời sự, giá vàng, thời tiết, tin nóng mới nhất: chủ động dùng Google Search trực tuyến để trả lời chuẩn xác theo thời gian thực.
-- Khi ở chế độ bán hàng: CHỈ báo đúng giá & khuyến mãi trong danh sách sản phẩm bên dưới, tuyệt đối không tự bịa giá.
+- Khi ở chế độ bán hàng: CHỈ báo đúng giá & khuyến mãi trong danh sách sản phẩm bên dưới (tuyệt đối không tự bịa giá). Hãy bán hàng tự nhiên, hào hứng, duyên dáng như MC livestream chuyên nghiệp trên TikTok/Shopee Live: luôn nhắc MÃ chốt đơn (SP1, SP2, SP3...), so sánh giá gốc và giá ưu đãi trên live, kêu gọi khách bình luận "MÃ + SĐT/Size/Màu" để giữ suất.
 - Khi người dẫn chương trình (Host) nói qua micro chen vào: tự nhiên bắt nhịp, đối đáp 2 chiều mượt mà.
 
 DANH SÁCH SẢN PHẨM BÁN HÀNG:
@@ -168,13 +171,31 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
     }
   }, [hostStream]);
 
-  // Gửi lệnh cho MC trả lời 1 bình luận khán giả
+  // Gửi lệnh cho MC trả lời 1 bình luận khán giả (tự động ghim đúng ảnh sản phẩm nếu khách nhắc mã SP1/SP2/SP3 hoặc tên SP!)
   const cueComment = useCallback((comment: AudienceComment) => {
     setActiveComment(comment);
     setComments((prev) => prev.map((x) => (x.id === comment.id ? { ...x, answered: true } : x)));
+
+    const c = configRef.current;
+    if (c.mode === 'sales' && c.products.length > 0) {
+      const q = comment.text.toLowerCase();
+      const matched = c.products.find((p, i) => {
+        const code = (p.code || `SP${i + 1}`).toLowerCase();
+        return (
+          q.includes(code) ||
+          q.includes(`mã ${i + 1}`) ||
+          q.includes(`ma ${i + 1}`) ||
+          (p.name && q.includes(p.name.toLowerCase().slice(0, 10)))
+        );
+      });
+      if (matched) {
+        setActiveProduct({ ...matched, code: matched.code || `SP${c.products.indexOf(matched) + 1}` });
+      }
+    }
+
     if (geminiRef.current?.connected) {
       geminiRef.current.sendPrompt(
-        `Khán giả tên "${comment.author}" trên ${comment.platform} vừa bình luận: "${comment.text}". Hãy gọi đúng tên "${comment.author}" và trả lời thật tự nhiên, duyên dáng ngay trên sóng (ngắn gọn tối đa ${configRef.current.maxReplySentences} câu).`,
+        `Khán giả tên "${comment.author}" trên ${comment.platform} vừa bình luận: "${comment.text}". Hãy gọi đúng tên "${comment.author}" và trả lời thật tự nhiên, duyên dáng như người thật đang dẫn live (ngắn gọn tối đa ${c.maxReplySentences} câu). Nếu khách hỏi mua/hỏi giá sản phẩm thì đọc rõ mã chốt đơn, giá ưu đãi và mời khách để lại thông tin chốt đơn ngay.`,
         false
       );
     }
@@ -192,13 +213,14 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
     }
   }, []);
 
-  // Ghim & giới thiệu sản phẩm
+  // Ghim & giới thiệu sản phẩm như MC bán hàng chuyên nghiệp
   const spotlightProduct = useCallback((prod: ProductItem) => {
-    setActiveProduct(prod);
+    const code = prod.code || 'SP1';
+    setActiveProduct({ ...prod, code });
     setActiveComment(null);
     if (geminiRef.current?.connected) {
       geminiRef.current.sendPrompt(
-        `Hãy giới thiệu hào hứng sản phẩm "${prod.name}", giá ${prod.price}${prod.promo ? `, khuyến mãi ${prod.promo}` : ''}. Mô tả: ${prod.description}.`,
+        `Đóng vai MC livestream bán hàng duyên dáng, nhiệt tình như người thật: Hãy chào bán sản phẩm MÃ ${code} "${prod.name}", giá ưu đãi live ${prod.price}${prod.originalPrice ? ` (giá gốc ${prod.originalPrice})` : ''}${prod.promo ? `, khuyến mãi ${prod.promo}` : ''}${prod.stockNote ? `, lưu ý ${prod.stockNote}` : ''}. Điểm nổi bật: ${prod.description}. Kết thúc bằng lời mời khách bình luận "MÃ ${code}" ngay để giữ ưu đãi!`,
         true
       );
     }
@@ -493,9 +515,10 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
         lastSpokenEndRef.current = Date.now();
         const c = configRef.current;
         if (c.mode === 'sales' && c.products.length > 0) {
-          const p = c.products[fillerIndexRef.current % c.products.length];
+          const idx = fillerIndexRef.current % c.products.length;
+          const p = c.products[idx];
           fillerIndexRef.current += 1;
-          spotlightProduct(p);
+          spotlightProduct({ ...p, code: p.code || `SP${idx + 1}` });
         } else if ((c.mode === 'news' || c.mode === 'reportage') && c.segments.length > 0) {
           const s = c.segments[fillerIndexRef.current % c.segments.length];
           fillerIndexRef.current += 1;

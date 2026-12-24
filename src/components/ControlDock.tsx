@@ -55,9 +55,37 @@ export const ControlDock: React.FC<ControlDockProps> = ({
   const [testText, setTestText] = useState('');
 
   const [newProdName, setNewProdName] = useState('');
+  const [newProdCode, setNewProdCode] = useState('');
   const [newProdPrice, setNewProdPrice] = useState('');
+  const [newProdOldPrice, setNewProdOldPrice] = useState('');
   const [newProdPromo, setNewProdPromo] = useState('');
+  const [newProdStock, setNewProdStock] = useState('');
   const [newProdDesc, setNewProdDesc] = useState('');
+  const [newProdImageUrl, setNewProdImageUrl] = useState('');
+
+  const handleCompressProductImage = (file: File, onDone: (dataUrl: string) => void) => {
+    if (!file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 560;
+        const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          onDone(canvas.toDataURL('image/jpeg', 0.84));
+        }
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  };
 
   const [newSegTitle, setNewSegTitle] = useState('');
   const [newSegCat, setNewSegCat] = useState<'news' | 'reportage'>('news');
@@ -552,66 +580,172 @@ export const ControlDock: React.FC<ControlDockProps> = ({
           </>
         )}
 
-        {/* ─── TAB 4: SẢN PHẨM BÁN HÀNG ─── */}
+        {/* ─── TAB 4: SẢN PHẨM BÁN HÀNG (TẢI ẢNH + MÃ CHỐT ĐƠN) ─── */}
         {tab === 'sales' && (
           <>
             <div style={{ fontSize: '0.73rem', color: '#94a3b8', lineHeight: 1.4 }}>
-              MC sẽ <strong>bám sát 100% giá &amp; khuyến mãi</strong> ở đây khi khách bình luận hỏi mua — không tự bịa giá!
+              Tải ảnh &amp; thông tin <strong>2–5 sản phẩm</strong> (kèm mã chốt đơn <strong>SP1, SP2, SP3...</strong>). Khi lên sóng, MC sẽ tự xoay vòng giới thiệu, kêu gọi chốt đơn và <strong>tự ghim đúng ảnh sản phẩm</strong> khi khách hỏi!
             </div>
 
-            {config.products.map((p) => (
-              <div key={p.id} style={{ background: '#131b30', border: '1px solid rgba(251,146,60,0.32)', borderRadius: '10px', padding: '9px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
-                  <strong style={{ fontSize: '0.8rem' }}>{p.name} — <span style={{ color: '#fb923c' }}>{p.price}</span></strong>
-                  <button
-                    type="button"
-                    className="studio-btn"
-                    style={{ padding: '3px 6px' }}
-                    onClick={() => onChange({ products: config.products.filter((x) => x.id !== p.id) })}
-                  >
-                    <Trash2 size={12} />
-                  </button>
+            {config.products.map((p, idx) => {
+              const prodCode = p.code || `SP${idx + 1}`;
+              return (
+                <div key={p.id} style={{ background: '#131b30', border: '1px solid rgba(251,146,60,0.35)', borderRadius: '11px', padding: '9px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <div style={{ display: 'flex', gap: '9px', alignItems: 'flex-start' }}>
+                    {p.imageUrl ? (
+                      <img
+                        src={p.imageUrl}
+                        alt={p.name}
+                        style={{ width: '58px', height: '58px', objectFit: 'cover', borderRadius: '8px', border: '1px solid rgba(251,146,60,0.45)', flexShrink: 0, background: '#fff' }}
+                      />
+                    ) : (
+                      <label
+                        title="Bấm để tải ảnh sản phẩm"
+                        style={{ width: '58px', height: '58px', borderRadius: '8px', border: '1px dashed rgba(251,146,60,0.6)', background: 'rgba(234,88,12,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.62rem', color: '#fdba74', textAlign: 'center', cursor: 'pointer', flexShrink: 0, padding: '4px' }}
+                      >
+                        + Ảnh
+                        <input
+                          type="file"
+                          accept="image/*"
+                          style={{ display: 'none' }}
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            e.target.value = '';
+                            if (!f) return;
+                            handleCompressProductImage(f, (dataUrl) => {
+                              onChange({
+                                products: config.products.map((x) => (x.id === p.id ? { ...x, imageUrl: dataUrl } : x)),
+                              });
+                            });
+                          }}
+                        />
+                      </label>
+                    )}
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '5px' }}>
+                        <span style={{ fontSize: '0.64rem', fontWeight: 900, background: '#ea580c', color: '#fff', padding: '1px 6px', borderRadius: '5px' }}>
+                          MÃ {prodCode}
+                        </span>
+                        <button
+                          type="button"
+                          className="studio-btn"
+                          style={{ padding: '2px 6px' }}
+                          onClick={() => onChange({ products: config.products.filter((x) => x.id !== p.id) })}
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                      <div style={{ fontWeight: 800, fontSize: '0.8rem', marginTop: '2px' }}>{p.name}</div>
+                      <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '1px' }}>
+                        <strong style={{ color: '#fb923c', fontSize: '0.84rem' }}>{p.price}</strong>
+                        {p.originalPrice && (
+                          <span style={{ color: '#64748b', fontSize: '0.7rem', textDecoration: 'line-through' }}>{p.originalPrice}</span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  {p.promo && <div style={{ fontSize: '0.7rem', color: '#6ee7b7' }}>🎁 {p.promo}</div>}
+                  {p.stockNote && <div style={{ fontSize: '0.69rem', color: '#fde68a' }}>🔥 {p.stockNote}</div>}
+                  <div style={{ fontSize: '0.72rem', color: '#cbd5e1', lineHeight: 1.35 }}>{p.description}</div>
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    <button type="button" className="studio-btn primary" style={{ flex: 1, padding: '5px 9px', fontSize: '0.72rem' }} onClick={() => onSpotlightProduct({ ...p, code: prodCode })}>
+                      <Play size={12} /> Ghim &amp; MC chào bán ngay
+                    </button>
+                    {p.imageUrl && (
+                      <label className="studio-btn" style={{ padding: '5px 8px', fontSize: '0.7rem', cursor: 'pointer' }}>
+                        Đổi ảnh
+                        <input
+                          type="file"
+                          accept="image/*"
+                          style={{ display: 'none' }}
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            e.target.value = '';
+                            if (!f) return;
+                            handleCompressProductImage(f, (dataUrl) => {
+                              onChange({
+                                products: config.products.map((x) => (x.id === p.id ? { ...x, imageUrl: dataUrl } : x)),
+                              });
+                            });
+                          }}
+                        />
+                      </label>
+                    )}
+                  </div>
                 </div>
-                {p.promo && <div style={{ fontSize: '0.7rem', color: '#6ee7b7' }}>🎁 {p.promo}</div>}
-                <div style={{ fontSize: '0.72rem', color: '#cbd5e1' }}>{p.description}</div>
-                <button type="button" className="studio-btn primary" style={{ padding: '4px 9px', fontSize: '0.72rem', marginTop: '3px' }} onClick={() => onSpotlightProduct(p)}>
-                  <Play size={12} /> Ghim &amp; MC giới thiệu ngay
-                </button>
-              </div>
-            ))}
+              );
+            })}
 
             <div style={{ borderTop: '1px solid rgba(148,163,184,0.16)', paddingTop: '10px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-              <div className="field-label">Thêm sản phẩm mới:</div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 110px', gap: '6px' }}>
-                <input className="studio-input" placeholder="Tên sản phẩm..." value={newProdName} onChange={(e) => setNewProdName(e.target.value)} />
-                <input className="studio-input" placeholder="Giá (VD: 299k)" value={newProdPrice} onChange={(e) => setNewProdPrice(e.target.value)} />
+              <div className="field-label">Thêm sản phẩm mới (có tải ảnh thật):</div>
+              <div style={{ display: 'flex', gap: '7px', alignItems: 'center' }}>
+                <label className="studio-btn" style={{ fontSize: '0.73rem', padding: '6px 10px', cursor: 'pointer', flexShrink: 0 }}>
+                  📤 {newProdImageUrl ? 'Đổi ảnh SP' : 'Tải ảnh sản phẩm'}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!f) return;
+                      handleCompressProductImage(f, setNewProdImageUrl);
+                    }}
+                  />
+                </label>
+                {newProdImageUrl && (
+                  <img src={newProdImageUrl} alt="Xem trước" style={{ width: '40px', height: '40px', objectFit: 'cover', borderRadius: '6px', border: '1px solid #fb923c', background: '#fff' }} />
+                )}
+                <input
+                  className="studio-input"
+                  placeholder={`Mã (VD: SP${config.products.length + 1})`}
+                  value={newProdCode}
+                  onChange={(e) => setNewProdCode(e.target.value.toUpperCase())}
+                />
               </div>
-              <input className="studio-input" placeholder="Khuyến mãi / Freeship (tùy chọn)" value={newProdPromo} onChange={(e) => setNewProdPromo(e.target.value)} />
-              <textarea className="studio-textarea" rows={2} placeholder="Mô tả ngắn, chất liệu, size, cách chốt đơn..." value={newProdDesc} onChange={(e) => setNewProdDesc(e.target.value)} />
+              <input className="studio-input" placeholder="Tên sản phẩm..." value={newProdName} onChange={(e) => setNewProdName(e.target.value)} />
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+                <input className="studio-input" placeholder="Giá bán live (VD: 299k)" value={newProdPrice} onChange={(e) => setNewProdPrice(e.target.value)} />
+                <input className="studio-input" placeholder="Giá gốc (VD: 450k)" value={newProdOldPrice} onChange={(e) => setNewProdOldPrice(e.target.value)} />
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+                <input className="studio-input" placeholder="Khuyến mãi / Freeship" value={newProdPromo} onChange={(e) => setNewProdPromo(e.target.value)} />
+                <input className="studio-input" placeholder="VD: Còn 15 suất cuối" value={newProdStock} onChange={(e) => setNewProdStock(e.target.value)} />
+              </div>
+              <textarea className="studio-textarea" rows={2} placeholder="Mô tả chất liệu, công dụng, size/màu, cách chốt đơn..." value={newProdDesc} onChange={(e) => setNewProdDesc(e.target.value)} />
               <button
                 type="button"
                 className="studio-btn emerald"
                 disabled={!newProdName.trim() || !newProdPrice.trim()}
                 onClick={() => {
+                  const nextCode = (newProdCode || `SP${config.products.length + 1}`).trim();
                   onChange({
                     products: [
                       ...config.products,
                       {
                         id: `prod_${Date.now()}`,
+                        code: nextCode,
                         name: newProdName.trim(),
                         price: newProdPrice.trim(),
+                        originalPrice: newProdOldPrice.trim() || undefined,
                         promo: newProdPromo.trim() || undefined,
+                        stockNote: newProdStock.trim() || undefined,
                         description: newProdDesc.trim(),
+                        imageUrl: newProdImageUrl || undefined,
                       },
                     ],
                   });
                   setNewProdName('');
+                  setNewProdCode('');
                   setNewProdPrice('');
+                  setNewProdOldPrice('');
                   setNewProdPromo('');
+                  setNewProdStock('');
                   setNewProdDesc('');
+                  setNewProdImageUrl('');
                 }}
               >
-                <Plus size={14} /> Thêm sản phẩm
+                <Plus size={14} /> Thêm sản phẩm lên kệ live
               </button>
             </div>
           </>
