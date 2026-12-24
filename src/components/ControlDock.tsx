@@ -357,6 +357,49 @@ export const ControlDock: React.FC<ControlDockProps> = ({
               )}
             </div>
 
+            {/* Tách nền AI thời gian thực cho Người dẫn (Host) và MC AI */}
+            <div style={{ background: '#131b30', borderRadius: '10px', padding: '9px 10px', border: '1px solid rgba(56,189,248,0.28)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div className="field-label" style={{ marginBottom: 0, color: '#7dd3fc' }}>
+                ✂️ AI Tự tách nền ghép vào phông trường quay (miễn phí 0đ):
+              </div>
+              {([
+                { label: 'Người dẫn (Host)', key: 'hostBgMode' as const, val: config.hostBgMode || 'remove' },
+                { label: 'MC AI (Simli HD)', key: 'mcBgMode' as const, val: config.mcBgMode || 'remove' },
+              ]).map((row) => (
+                <div key={row.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                  <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#e2e8f0' }}>{row.label}</span>
+                  <div style={{ display: 'inline-flex', gap: '4px' }}>
+                    {([
+                      { id: 'off' as const, text: 'Gốc' },
+                      { id: 'blur' as const, text: 'Làm mờ' },
+                      { id: 'remove' as const, text: 'Tách nền' },
+                    ]).map((opt) => {
+                      const active = row.val === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => onChange({ [row.key]: opt.id })}
+                          style={{
+                            border: active ? '1px solid #38bdf8' : '1px solid rgba(148,163,184,0.24)',
+                            background: active ? '#0284c7' : '#090e1b',
+                            color: active ? '#fff' : '#94a3b8',
+                            borderRadius: '6px',
+                            padding: '3px 7px',
+                            fontSize: '0.67rem',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {opt.text}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+
             {/* Bộ chọn Bố cục khung Host & MC */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
               <div className="field-label" style={{ marginBottom: 0 }}>📐 Bố cục khung Người dẫn &amp; MC:</div>

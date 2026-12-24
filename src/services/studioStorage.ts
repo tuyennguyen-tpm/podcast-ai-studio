@@ -38,6 +38,8 @@ export const DEFAULT_STUDIO_CONFIG: StudioConfig = {
   backdropId: 'news_tv',
   customBackdropUrl: '',
   layoutPreset: 'rounded_studio',
+  hostBgMode: 'remove',
+  mcBgMode: 'remove',
   showHostCamera: true,
   autoPilotEnabled: true,
   autoFillerSeconds: 22,

@@ -1,8 +1,9 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Mic, Radio, ShoppingBag, Tv, Video } from 'lucide-react';
 import type { AudienceComment, MediaSegment, ProductItem, StudioConfig } from '../types';
 import { MODE_LABELS } from '../services/studioStorage';
 import { getBackdropTemplate } from '../services/studioThemes';
+import { SegmentedCanvasOverlay } from './SegmentedCanvasOverlay';
 
 interface StudioStageProps {
   config: StudioConfig;
@@ -40,6 +41,8 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
   const hostVideoRef = useRef<HTMLVideoElement | null>(null);
   const idleVideoRef = useRef<HTMLVideoElement | null>(null);
   const speakVideoRef = useRef<HTMLVideoElement | null>(null);
+  const [hostCutoutState, setHostCutoutState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  const [mcCutoutState, setMcCutoutState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
 
   useEffect(() => {
     const el = hostVideoRef.current;
@@ -74,6 +77,12 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
   const isHostPipLayout = !isVertical && showDualHost && layout === 'host_focus_pip';
   const isSplitTight = layout === 'split_equal';
   const isCustomBg = config.backdropId === 'custom' && Boolean(config.customBackdropUrl?.trim());
+  const hostBgMode = config.hostBgMode || 'remove';
+  const mcBgMode = config.mcBgMode || 'remove';
+  const hostCutoutReady = hostBgMode !== 'off' && hostCutoutState === 'ready';
+  const mcCutoutReady = mcBgMode !== 'off' && mcCutoutState === 'ready';
+  const hostTransparentFrame = hostBgMode === 'remove' && hostCutoutReady;
+  const mcTransparentFrame = mcBgMode === 'remove' && mcCutoutReady;
 
   const isNewsOrReportage = config.mode === 'news' || config.mode === 'reportage';
 
@@ -134,9 +143,9 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
                     aspectRatio: '16/9',
                     borderRadius: '14px',
                     overflow: 'hidden',
-                    background: '#020617',
-                    border: `2px solid ${backdrop.frameBorderColor}`,
-                    boxShadow: '0 10px 28px rgba(0,0,0,0.65)',
+                    background: hostTransparentFrame ? 'transparent' : '#020617',
+                    border: hostTransparentFrame ? 'none' : `2px solid ${backdrop.frameBorderColor}`,
+                    boxShadow: hostTransparentFrame ? 'none' : '0 10px 28px rgba(0,0,0,0.65)',
                     zIndex: 8,
                   }
                 : isHostPipLayout
@@ -145,18 +154,18 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
                       inset: 0,
                       borderRadius: '16px',
                       overflow: 'hidden',
-                      background: '#020617',
-                      border: `2px solid ${backdrop.frameBorderColor}`,
-                      boxShadow: backdrop.glowCss,
+                      background: hostTransparentFrame ? 'transparent' : '#020617',
+                      border: hostTransparentFrame ? 'none' : `2px solid ${backdrop.frameBorderColor}`,
+                      boxShadow: hostTransparentFrame ? 'none' : backdrop.glowCss,
                       zIndex: 2,
                     }
                   : {
                       position: 'relative',
                       borderRadius: isSplitTight ? '10px' : '18px',
                       overflow: 'hidden',
-                      background: '#020617',
-                      border: `2px solid ${backdrop.frameBorderColor}`,
-                      boxShadow: isSplitTight ? 'none' : backdrop.glowCss,
+                      background: hostTransparentFrame ? 'transparent' : '#020617',
+                      border: hostTransparentFrame ? 'none' : `2px solid ${backdrop.frameBorderColor}`,
+                      boxShadow: isSplitTight || hostTransparentFrame ? 'none' : backdrop.glowCss,
                     }
             }
           >
@@ -165,13 +174,30 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
               autoPlay
               muted
               playsInline
-              style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scaleX(-1)' }}
+              style={{
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                transform: 'scaleX(-1)',
+                opacity: hostCutoutReady ? 0 : 1,
+                transition: 'opacity 180ms ease',
+              }}
+            />
+            <SegmentedCanvasOverlay
+              videoRef={hostVideoRef}
+              mode={hostBgMode}
+              mirror
+              active={showDualHost}
+              objectFit={hostTransparentFrame ? 'contain' : 'cover'}
+              zIndex={4}
+              onStatus={setHostCutoutState}
             />
             <div
               style={{
                 position: 'absolute',
                 left: '10px',
                 bottom: '10px',
+                zIndex: 6,
                 background: 'rgba(2,6,23,0.82)',
                 border: '1px solid rgba(255,255,255,0.2)',
                 padding: '4px 10px',
@@ -184,6 +210,9 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
               }}
             >
               <Video size={13} color="#38bdf8" /> Người dẫn chương trình (Host)
+              {hostBgMode !== 'off' && hostCutoutState === 'loading' && (
+                <span style={{ color: '#fbbf24', fontSize: '0.64rem' }}>• Đang tách nền...</span>
+              )}
             </div>
           </div>
         )}
@@ -240,9 +269,9 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
                   inset: 0,
                   borderRadius: '16px',
                   overflow: 'hidden',
-                  background: 'radial-gradient(circle at 50% 30%, #1e293b 0%, #020617 100%)',
-                  border: isSpeaking ? `2.5px solid ${accent}` : `1.5px solid ${backdrop.frameBorderColor}`,
-                  boxShadow: backdrop.glowCss,
+                  background: mcTransparentFrame ? 'transparent' : 'radial-gradient(circle at 50% 30%, #1e293b 0%, #020617 100%)',
+                  border: mcTransparentFrame ? 'none' : isSpeaking ? `2.5px solid ${accent}` : `1.5px solid ${backdrop.frameBorderColor}`,
+                  boxShadow: mcTransparentFrame ? 'none' : backdrop.glowCss,
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -257,9 +286,9 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
                     aspectRatio: '16/9',
                     borderRadius: '14px',
                     overflow: 'hidden',
-                    background: 'radial-gradient(circle at 50% 30%, #1e293b 0%, #020617 100%)',
-                    border: isSpeaking ? `2.5px solid ${accent}` : `2px solid ${backdrop.frameBorderColor}`,
-                    boxShadow: '0 10px 28px rgba(0,0,0,0.65)',
+                    background: mcTransparentFrame ? 'transparent' : 'radial-gradient(circle at 50% 30%, #1e293b 0%, #020617 100%)',
+                    border: mcTransparentFrame ? 'none' : isSpeaking ? `2.5px solid ${accent}` : `2px solid ${backdrop.frameBorderColor}`,
+                    boxShadow: mcTransparentFrame ? 'none' : '0 10px 28px rgba(0,0,0,0.65)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -269,16 +298,16 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
                     position: 'relative',
                     borderRadius: isSplitTight ? '10px' : '18px',
                     overflow: 'hidden',
-                    background: 'radial-gradient(circle at 50% 30%, #1e293b 0%, #020617 100%)',
-                    border: isSpeaking ? `2.5px solid ${accent}` : `2px solid ${backdrop.frameBorderColor}`,
-                    boxShadow: isSplitTight ? 'none' : backdrop.glowCss,
+                    background: mcTransparentFrame ? 'transparent' : 'radial-gradient(circle at 50% 30%, #1e293b 0%, #020617 100%)',
+                    border: mcTransparentFrame ? 'none' : isSpeaking ? `2.5px solid ${accent}` : `2px solid ${backdrop.frameBorderColor}`,
+                    boxShadow: isSplitTight || mcTransparentFrame ? 'none' : backdrop.glowCss,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
                   }
           }
         >
-          {/* Lớp 1: Simli HD WebRTC */}
+          {/* Lớp 1: Simli HD WebRTC (+ AI tự tách nền ghép thẳng vào phông trường quay!) */}
           <video
             ref={webrtcVideoRef}
             autoPlay
@@ -290,11 +319,19 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
               width: '100%',
               height: '100%',
               objectFit: 'cover',
-              opacity: simliConnected ? 1 : 0,
-              transition: 'opacity 250ms ease',
+              opacity: simliConnected && !mcCutoutReady ? 1 : 0,
+              transition: 'opacity 220ms ease',
               transform: 'translateZ(0)',
               zIndex: 4,
             }}
+          />
+          <SegmentedCanvasOverlay
+            videoRef={webrtcVideoRef}
+            mode={mcBgMode}
+            active={simliConnected}
+            objectFit={mcTransparentFrame ? 'contain' : 'cover'}
+            zIndex={5}
+            onStatus={setMcCutoutState}
           />
 
           {/* Lớp 2: 2 Video Nghe & Nói (tự động chạy khi không dùng Simli hoặc khi Simli rớt mạng/hết phút!) */}

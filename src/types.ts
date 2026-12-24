@@ -1,4 +1,5 @@
 import type { StudioBackdropId, StudioLayoutPreset } from './services/studioThemes';
+import type { PersonBgMode } from './services/personSegmenter';
 
 export type ShowMode = 'podcast' | 'news' | 'reportage' | 'sales';
 export type AspectRatio = '16:9' | '9:16';
@@ -52,6 +53,8 @@ export interface StudioConfig {
   backdropId: StudioBackdropId;
   customBackdropUrl: string;
   layoutPreset: StudioLayoutPreset;
+  hostBgMode: PersonBgMode;
+  mcBgMode: PersonBgMode;
   showHostCamera: boolean;
   autoPilotEnabled: boolean;
   autoFillerSeconds: number;
