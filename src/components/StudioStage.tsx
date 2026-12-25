@@ -212,7 +212,7 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
                 gap: '5px',
               }}
             >
-              <Video size={13} color="#38bdf8" /> Người dẫn chương trình (Host)
+              <Video size={13} color="#38bdf8" /> Host: Kim Tuyến
               {hostBgMode !== 'off' && hostCutoutState === 'loading' && (
                 <span style={{ color: '#fbbf24', fontSize: '0.64rem' }}>• Đang tách nền...</span>
               )}
@@ -657,23 +657,42 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
           </div>
         </div>
 
-        <div
-          style={{
-            background: 'rgba(2,6,23,0.78)',
-            border: '1px solid rgba(148,163,184,0.28)',
-            padding: '4px 10px',
-            borderRadius: '7px',
-            fontSize: '0.7rem',
-            fontWeight: 700,
-            color: '#cbd5e1',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '5px',
-            flexShrink: 0,
-          }}
-        >
-          <Radio size={12} color={config.autoPilotEnabled ? '#10b981' : '#94a3b8'} />
-          <span>{config.autoPilotEnabled ? 'TỰ ĐỘNG 100%' : 'BÁN TỰ ĐỘNG'}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+          {config.ownerContact && (
+            <div
+              style={{
+                background: 'rgba(2,6,23,0.86)',
+                border: '1px solid rgba(251,191,36,0.58)',
+                color: '#fde68a',
+                padding: '4px 10px',
+                borderRadius: '7px',
+                fontSize: isVertical ? '0.64rem' : '0.72rem',
+                fontWeight: 800,
+                letterSpacing: '0.2px',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              📞 {config.ownerContact}
+            </div>
+          )}
+          <div
+            style={{
+              background: 'rgba(2,6,23,0.78)',
+              border: '1px solid rgba(148,163,184,0.28)',
+              padding: '4px 10px',
+              borderRadius: '7px',
+              fontSize: '0.7rem',
+              fontWeight: 700,
+              color: '#cbd5e1',
+              display: isVertical ? 'none' : 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              flexShrink: 0,
+            }}
+          >
+            <Radio size={12} color={config.autoPilotEnabled ? '#10b981' : '#94a3b8'} />
+            <span>{config.autoPilotEnabled ? 'TỰ ĐỘNG 100%' : 'BÁN TỰ ĐỘNG'}</span>
+          </div>
         </div>
       </div>
 

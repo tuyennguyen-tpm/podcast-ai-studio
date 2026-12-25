@@ -51,6 +51,7 @@ export interface ServerConfigStatus {
 export interface StudioConfig {
   showTitle: string;
   episodeTitle: string;
+  ownerContact: string;
   tickerText: string;
   mode: ShowMode;
   aspectRatio: AspectRatio;

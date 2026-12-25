@@ -32,7 +32,8 @@ export const MODE_LABELS: Record<ShowMode, { label: string; badge: string; desc:
 export const DEFAULT_STUDIO_CONFIG: StudioConfig = {
   showTitle: 'AI LIVE STUDIO',
   episodeTitle: 'Trò chuyện & Cập nhật trực tiếp cùng MC AI',
-  tickerText: 'Chào mừng quý khán giả đến với chương trình phát sóng trực tiếp — Hãy gửi bình luận để MC AI tương tác ngay trên sóng!',
+  ownerContact: 'Kim Tuyến - 0899661982 - 0912083018',
+  tickerText: 'Kim Tuyến - 0899661982 - 0912083018 • Chào mừng quý khán giả đến với chương trình phát sóng trực tiếp — Hãy gửi bình luận để MC AI tương tác ngay trên sóng!',
   mode: 'podcast',
   aspectRatio: '16:9',
   backdropId: 'news_tv',
@@ -102,6 +103,7 @@ export function loadStudioConfig(): StudioConfig {
     return {
       ...DEFAULT_STUDIO_CONFIG,
       ...parsed,
+      ownerContact: (parsed.ownerContact || DEFAULT_STUDIO_CONFIG.ownerContact).trim(),
       products: Array.isArray(parsed.products) ? parsed.products : DEFAULT_STUDIO_CONFIG.products,
       segments: Array.isArray(parsed.segments) ? parsed.segments : DEFAULT_STUDIO_CONFIG.segments,
     };

@@ -524,6 +524,15 @@ export const ControlDock: React.FC<ControlDockProps> = ({
               <input className="studio-input" value={config.episodeTitle} onChange={(e) => onChange({ episodeTitle: e.target.value })} />
             </div>
             <div>
+              <label className="field-label">Tên &amp; Hotline hiển thị trên sóng</label>
+              <input
+                className="studio-input"
+                placeholder="VD: Kim Tuyến - 0899661982 - 0912083018"
+                value={config.ownerContact}
+                onChange={(e) => onChange({ ownerContact: e.target.value })}
+              />
+            </div>
+            <div>
               <label className="field-label">Dòng chữ chạy chân màn hình (Ticker)</label>
               <textarea className="studio-textarea" rows={2} value={config.tickerText} onChange={(e) => onChange({ tickerText: e.target.value })} />
             </div>
