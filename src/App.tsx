@@ -78,6 +78,7 @@ function StudioHostApp() {
 
   const geminiRef = useRef<StudioGeminiLiveClient | null>(null);
   const simliRef = useRef<StudioSimliClient | null>(null);
+  const simliAudioActiveRef = useRef(false);
   const webrtcVideoRef = useRef<HTMLVideoElement | null>(null);
   const webrtcAudioRef = useRef<HTMLAudioElement | null>(null);
   const lastSpokenEndRef = useRef<number>(Date.now());
@@ -233,6 +234,7 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
     setIsSpeaking(false);
     setSimliConnected(false);
     setSimliStatus('');
+    simliAudioActiveRef.current = false;
     if (simliRef.current) {
       simliRef.current.disconnect();
       simliRef.current = null;
@@ -278,14 +280,21 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
             webrtcAudioRef.current.srcObject = stream;
             webrtcAudioRef.current
               .play()
-              .then(() => geminiRef.current?.setMuted(true))
-              .catch(() => geminiRef.current?.setMuted(false));
+              .then(() => {
+                simliAudioActiveRef.current = true;
+                geminiRef.current?.setMuted(true);
+              })
+              .catch(() => {
+                simliAudioActiveRef.current = false;
+                geminiRef.current?.setMuted(false);
+              });
           }
         },
         onStatus: (state, detail) => {
           setSimliStatus(detail || '');
           if (state === 'error') {
             setSimliConnected(false);
+            simliAudioActiveRef.current = false;
             geminiRef.current?.setMuted(false);
             if (detail) setErrorBanner(`Simli HD: ${detail}`);
           }
@@ -303,7 +312,7 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
         voiceName: c.mcVoice,
         systemInstruction: buildSystemPrompt(),
         useHostMic: true,
-        muted: false,
+        muted: simliAudioActiveRef.current,
         callbacks: {
           onStateChange: (state, detail) => {
             if (state === 'connecting') {
@@ -348,6 +357,9 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
             if (simliRef.current) {
               simliRef.current.sendPcm16k(resampleTo16kInt16(float32, sampleRate));
             }
+          },
+          onTurnComplete: () => {
+            simliRef.current?.flushBuffer();
           },
           onInterrupt: () => {
             simliRef.current?.clearBuffer();

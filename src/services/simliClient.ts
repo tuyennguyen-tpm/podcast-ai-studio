@@ -215,6 +215,12 @@ export class StudioSimliClient {
 
   public sendPcm16k(bytes: Uint8Array<ArrayBuffer>): void {
     if (!this.ready || !this.ws || this.ws.readyState !== WebSocket.OPEN || !bytes.length) return;
+    // Nếu đường truyền đang tắc quá mức (>384KB ~12 giây audio), bỏ gói cũ để tránh trễ tích tụ
+    if (this.ws.bufferedAmount > 384000) {
+      this.pcmBuffer = new Uint8Array(new ArrayBuffer(0));
+      return;
+    }
+
     const merged = new Uint8Array(new ArrayBuffer(this.pcmBuffer.byteLength + bytes.byteLength));
     merged.set(this.pcmBuffer, 0);
     merged.set(bytes, this.pcmBuffer.byteLength);
@@ -230,11 +236,21 @@ export class StudioSimliClient {
     }
     this.pcmBuffer = merged.slice(off);
 
+    // 1 gói 6000 byte (16kHz Int16) tương đương 187.5ms tiếng nói → chờ 320ms
+    // để không cắt lẻ gói giữa câu khi mạng rung nhẹ.
     if (this.flushTimer !== null) window.clearTimeout(this.flushTimer);
     this.flushTimer = window.setTimeout(() => {
       this.flushTimer = null;
       this.flush();
-    }, 150);
+    }, 320);
+  }
+
+  public flushBuffer(): void {
+    if (this.flushTimer !== null) {
+      window.clearTimeout(this.flushTimer);
+      this.flushTimer = null;
+    }
+    this.flush();
   }
 
   private flush(): void {

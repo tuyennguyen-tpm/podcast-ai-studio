@@ -289,10 +289,10 @@ export class StudioGeminiLiveClient {
         liveConfig.realtimeInputConfig = {
           activityHandling: ActivityHandling.START_OF_ACTIVITY_INTERRUPTS,
           automaticActivityDetection: {
-            startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_HIGH,
+            startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_LOW,
             endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW,
-            prefixPaddingMs: 200,
-            silenceDurationMs: 650,
+            prefixPaddingMs: 250,
+            silenceDurationMs: 750,
           },
         };
       }
@@ -520,8 +520,8 @@ export class StudioGeminiLiveClient {
       window.clearTimeout(this.speakingEndTimer);
       this.speakingEndTimer = null;
     }
-    const leadIn = this.isSpeaking ? 0.06 : 0.09;
-    const startTime = this.nextPlayTime > now + 0.004 ? this.nextPlayTime : now + leadIn;
+    const leadIn = this.isSpeaking ? 0.1 : 0.14;
+    const startTime = this.nextPlayTime > now + 0.008 ? this.nextPlayTime : now + leadIn;
     this.nextPlayTime = startTime + buf.duration;
     this.activeSources.add(src);
 

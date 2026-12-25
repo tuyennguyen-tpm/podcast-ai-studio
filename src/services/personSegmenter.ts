@@ -43,28 +43,52 @@ export async function createPersonSegmenter(): Promise<ImageSegmenter> {
   }
 }
 
+export interface SegmentRenderState {
+  maskCanvas: HTMLCanvasElement;
+  bgCanvas: HTMLCanvasElement;
+  blurCanvas: HTMLCanvasElement;
+  maskImageData: ImageData | null;
+}
+
+export function createSegmentRenderState(): SegmentRenderState {
+  return {
+    maskCanvas: document.createElement('canvas'),
+    bgCanvas: document.createElement('canvas'),
+    blurCanvas: document.createElement('canvas'),
+    maskImageData: null,
+  };
+}
+
 /**
  * Vẽ khung hình tách nền mềm viền tóc & vai lên canvas (mode: 'remove' hoặc 'blur').
- * Sử dụng mask confidence [0..1] với ngưỡng làm mượt (smoothstep) để không bị răng cưa!
+ * Đã tối ưu hiệu năng:
+ * - Tái sử dụng ImageData (không gây giật do GC dọn rác bộ nhớ)
+ * - Bỏ CSS filter blur() cực nặng, thay bằng nội suy mượt (bilinear) trên GPU
+ * - Giới hạn cạnh lớn nhất 640px để mượt đều trên máy phổ thông khi chạy song song WebRTC
  */
 export function renderSegmentedFrame(params: {
   video: HTMLVideoElement;
   outCanvas: HTMLCanvasElement;
-  maskCanvas: HTMLCanvasElement;
-  bgCanvas: HTMLCanvasElement;
+  state: SegmentRenderState;
   maskData: Float32Array;
   maskWidth: number;
   maskHeight: number;
   mode: PersonBgMode;
   mirror?: boolean;
 }): void {
-  const { video, outCanvas, maskCanvas, bgCanvas, maskData, maskWidth, maskHeight, mode, mirror } = params;
+  const { video, outCanvas, state, maskData, maskWidth, maskHeight, mode, mirror } = params;
+  const { maskCanvas, bgCanvas, blurCanvas } = state;
   const outCtx = outCanvas.getContext('2d');
   const maskCtx = maskCanvas.getContext('2d');
   if (!outCtx || !maskCtx) return;
 
-  const w = video.videoWidth || 640;
-  const h = video.videoHeight || 360;
+  const vw = video.videoWidth || 640;
+  const vh = video.videoHeight || 360;
+  const maxDim = 640;
+  const scale = vw > maxDim ? maxDim / vw : 1;
+  const w = Math.max(1, Math.round(vw * scale));
+  const h = Math.max(1, Math.round(vh * scale));
+
   if (outCanvas.width !== w || outCanvas.height !== h) {
     outCanvas.width = w;
     outCanvas.height = h;
@@ -72,27 +96,31 @@ export function renderSegmentedFrame(params: {
   if (maskCanvas.width !== maskWidth || maskCanvas.height !== maskHeight) {
     maskCanvas.width = maskWidth;
     maskCanvas.height = maskHeight;
+    state.maskImageData = null;
   }
 
-  // Tạo mặt nạ alpha mượt từ confidence mask (ngưỡng 0.32 -> 0.72 để viền tóc tự nhiên)
-  const imgData = maskCtx.createImageData(maskWidth, maskHeight);
-  const px = imgData.data;
+  // Tái sử dụng ImageData để tránh cấp phát rác mỗi frame
+  if (!state.maskImageData || state.maskImageData.width !== maskWidth || state.maskImageData.height !== maskHeight) {
+    state.maskImageData = maskCtx.createImageData(maskWidth, maskHeight);
+  }
+  const px = state.maskImageData.data;
   const total = maskWidth * maskHeight;
   for (let i = 0; i < total; i++) {
     const c = maskData[i] || 0;
-    const t = Math.max(0, Math.min(1, (c - 0.32) / 0.4));
+    const t = c <= 0.3 ? 0 : c >= 0.72 ? 1 : (c - 0.3) / 0.42;
     const smooth = t * t * (3 - 2 * t);
-    const a = Math.round(smooth * 255);
     const p = i * 4;
     px[p] = 255;
     px[p + 1] = 255;
     px[p + 2] = 255;
-    px[p + 3] = a;
+    px[p + 3] = (smooth * 255) | 0;
   }
-  maskCtx.putImageData(imgData, 0, 0);
+  maskCtx.putImageData(state.maskImageData, 0, 0);
 
   outCtx.save();
   outCtx.clearRect(0, 0, w, h);
+  outCtx.imageSmoothingEnabled = true;
+  outCtx.imageSmoothingQuality = 'medium';
 
   if (mirror) {
     outCtx.translate(w, 0);
@@ -104,28 +132,37 @@ export function renderSegmentedFrame(params: {
       bgCanvas.width = w;
       bgCanvas.height = h;
     }
+    const bw = Math.max(24, Math.round(w / 10));
+    const bh = Math.max(14, Math.round(h / 10));
+    if (blurCanvas.width !== bw || blurCanvas.height !== bh) {
+      blurCanvas.width = bw;
+      blurCanvas.height = bh;
+    }
+    // Làm mờ nền siêu nhanh bằng downscale -> upscale (nhanh hơn CSS blur 10-20x)
+    const blurCtx = blurCanvas.getContext('2d');
+    if (blurCtx) {
+      blurCtx.imageSmoothingEnabled = true;
+      blurCtx.drawImage(video, 0, 0, bw, bh);
+      outCtx.drawImage(blurCanvas, 0, 0, w, h);
+    } else {
+      outCtx.drawImage(video, 0, 0, w, h);
+    }
+
     const bgCtx = bgCanvas.getContext('2d');
     if (bgCtx) {
       bgCtx.clearRect(0, 0, w, h);
-      bgCtx.filter = 'none';
+      bgCtx.imageSmoothingEnabled = true;
       bgCtx.drawImage(video, 0, 0, w, h);
       bgCtx.globalCompositeOperation = 'destination-in';
       bgCtx.drawImage(maskCanvas, 0, 0, w, h);
       bgCtx.globalCompositeOperation = 'source-over';
+      outCtx.drawImage(bgCanvas, 0, 0, w, h);
     }
-    // Vẽ nền mờ trước
-    outCtx.filter = 'blur(12px)';
-    outCtx.drawImage(video, -16, -16, w + 32, h + 32);
-    outCtx.filter = 'none';
-    // Đặt người sắc nét lên trên nền mờ
-    outCtx.drawImage(bgCanvas, 0, 0, w, h);
   } else {
-    // Tách nền trong suốt hoàn toàn để ghép thẳng vào phông nền trường quay chung!
+    // Tách nền trong suốt mượt nhờ smoothstep mask + bilinear upscale (không dùng CSS blur nặng CPU/GPU)
     outCtx.drawImage(video, 0, 0, w, h);
     outCtx.globalCompositeOperation = 'destination-in';
-    outCtx.filter = 'blur(1.4px)';
     outCtx.drawImage(maskCanvas, 0, 0, w, h);
-    outCtx.filter = 'none';
     outCtx.globalCompositeOperation = 'source-over';
   }
 

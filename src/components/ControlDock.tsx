@@ -292,9 +292,6 @@ export const ControlDock: React.FC<ControlDockProps> = ({
                       onChange({
                         mode: m,
                         backdropId: MODE_DEFAULT_BACKDROP[m],
-                        // Giữ bật tách nền tự động để Host & MC lập tức hòa vào phông nền mới của chương trình!
-                        hostBgMode: config.hostBgMode === 'off' ? 'remove' : config.hostBgMode,
-                        mcBgMode: config.mcBgMode === 'off' ? 'remove' : config.mcBgMode,
                       })
                     }
                     style={{

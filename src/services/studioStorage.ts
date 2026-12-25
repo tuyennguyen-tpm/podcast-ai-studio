@@ -40,7 +40,7 @@ export const DEFAULT_STUDIO_CONFIG: StudioConfig = {
   customBackdropUrl: '',
   layoutPreset: 'rounded_studio',
   hostBgMode: 'remove',
-  mcBgMode: 'remove',
+  mcBgMode: 'off',
   showHostCamera: true,
   autoPilotEnabled: true,
   autoFillerSeconds: 22,
