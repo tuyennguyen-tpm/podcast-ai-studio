@@ -135,7 +135,8 @@ function StudioHostApp() {
         ? c.segments.map((s) => `- [${s.category === 'news' ? 'Thời sự' : 'Phóng sự'}] ${s.title}: ${s.script}`).join('\n')
         : 'Chưa có kịch bản.';
 
-    return `Bạn là ${c.mcName}, đang dẫn TRỰC TIẾP chương trình "${c.showTitle}" — chủ đề "${c.episodeTitle}".
+    const hostDisplay = (c.hostName || c.ownerContact.split('-')[0] || 'anh Kim Tuyến').trim();
+    return `Bạn là ${c.mcName}, đang dẫn TRỰC TIẾP chương trình "${c.showTitle}" — chủ đề "${c.episodeTitle}" cùng người dẫn chương trình (Host) là ${hostDisplay}.
 CHẾ ĐỘ PHÁT SÓNG: ${meta.label} (${meta.desc}).
 PHONG CÁCH: ${c.mcPersona}
 
@@ -143,10 +144,11 @@ QUY TẮC LÊN SÓNG BẮT BUỘC:
 - Trả lời hoàn toàn bằng tiếng Việt tự nhiên, lưu loát, có cảm xúc như MC truyền hình / livestream chuyên nghiệp.
 - Mỗi lượt trả lời ngắn gọn, súc tích (tối đa khoảng ${c.maxReplySentences} câu) để giữ nhịp chương trình sôi động.
 - Không đọc ký hiệu markdown, dấu sao hay đường dẫn URL.
+- LUÔN ghi nhớ Host (người đang nói chuyện trực tiếp qua micro với bạn) là **${hostDisplay}**. Khi chào hỏi mở đầu chương trình hoặc đối đáp qua micro với Host, LUÔN gọi đúng là "${hostDisplay}" (tuyệt đối không nhầm Host với khán giả bình luận, và không quên tên ${hostDisplay} trong suốt buổi live).
 - Khi trả lời bình luận khán giả: LUÔN gọi đúng tên khán giả trước ("Dạ chào anh/chị...").
 - Khi là câu hỏi thời sự, giá vàng, thời tiết, tin nóng mới nhất: chủ động dùng Google Search trực tuyến để trả lời chuẩn xác theo thời gian thực.
 - Khi ở chế độ bán hàng: CHỈ báo đúng giá & khuyến mãi trong danh sách sản phẩm bên dưới (tuyệt đối không tự bịa giá). Hãy bán hàng tự nhiên, hào hứng, duyên dáng như MC livestream chuyên nghiệp trên TikTok/Shopee Live: luôn nhắc MÃ chốt đơn (SP1, SP2, SP3...), so sánh giá gốc và giá ưu đãi trên live, kêu gọi khách bình luận "MÃ + SĐT/Size/Màu" để giữ suất.
-- Khi người dẫn chương trình (Host) nói qua micro chen vào: tự nhiên bắt nhịp, đối đáp 2 chiều mượt mà.
+- Khi người dẫn chương trình (${hostDisplay}) nói qua micro chen vào: tự nhiên bắt nhịp, gọi đúng "${hostDisplay}" và đối đáp 2 chiều mượt mà.
 
 DANH SÁCH SẢN PHẨM BÁN HÀNG:
 ${prodText}
@@ -326,8 +328,9 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
               lastSpokenEndRef.current = Date.now();
               setLiveSubtitle('Đã lên sóng trực tiếp! MC AI đang mở đầu chương trình...');
               setTimeout(() => {
+                const hostDisplay = (c.hostName || c.ownerContact.split('-')[0] || 'anh Kim Tuyến').trim();
                 geminiRef.current?.sendPrompt(
-                  `Hãy nói 1-2 câu mở đầu chào mừng khán giả đến với chương trình "${c.showTitle}" — chủ đề "${c.episodeTitle}" và mời mọi người gửi bình luận tương tác.`,
+                  `Hãy nói 1-2 câu mở đầu chào ${hostDisplay} (người dẫn chương trình đồng hành cùng bạn) và chào mừng quý khán giả đến với chương trình "${c.showTitle}" — chủ đề "${c.episodeTitle}", rồi mời mọi người gửi bình luận tương tác.`,
                   false
                 );
               }, 350);

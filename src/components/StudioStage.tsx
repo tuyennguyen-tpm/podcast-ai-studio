@@ -116,7 +116,7 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
         style={{
           position: 'absolute',
           inset: isVertical
-            ? '52px 12px 118px 12px'
+            ? '68px 12px 118px 12px'
             : isSplitTight
               ? '52px 12px 98px 12px'
               : '62px 26px 110px 26px',
@@ -615,7 +615,8 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          gap: '8px',
+          flexWrap: isVertical ? 'wrap' : 'nowrap',
+          gap: isVertical ? '5px' : '8px',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>

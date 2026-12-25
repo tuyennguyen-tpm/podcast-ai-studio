@@ -51,6 +51,8 @@ export interface ServerConfigStatus {
 export interface StudioConfig {
   showTitle: string;
   episodeTitle: string;
+  /** Tên/cách xưng hô với người dẫn chương trình (Host) để MC luôn nhớ & chào đúng */
+  hostName?: string;
   ownerContact: string;
   tickerText: string;
   mode: ShowMode;

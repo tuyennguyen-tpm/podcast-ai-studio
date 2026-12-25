@@ -669,6 +669,15 @@ export const ControlDock: React.FC<ControlDockProps> = ({
               <input className="studio-input" value={config.episodeTitle} onChange={(e) => onChange({ episodeTitle: e.target.value })} />
             </div>
             <div>
+              <label className="field-label">Tên của bạn (để MC luôn nhớ &amp; xưng hô đúng)</label>
+              <input
+                className="studio-input"
+                placeholder="VD: anh Kim Tuyến"
+                value={config.hostName ?? 'anh Kim Tuyến'}
+                onChange={(e) => onChange({ hostName: e.target.value })}
+              />
+            </div>
+            <div>
               <label className="field-label">Tên &amp; Hotline hiển thị trên sóng</label>
               <input
                 className="studio-input"
