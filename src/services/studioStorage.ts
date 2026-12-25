@@ -36,8 +36,9 @@ export const DEFAULT_STUDIO_CONFIG: StudioConfig = {
   tickerText: 'Kim Tuyến - 0899661982 - 0912083018 • Chào mừng quý khán giả đến với chương trình phát sóng trực tiếp — Hãy gửi bình luận để MC AI tương tác ngay trên sóng!',
   mode: 'podcast',
   aspectRatio: '16:9',
-  backdropId: 'news_tv',
+  backdropId: 'tv_thoi_su_hd',
   customBackdropUrl: '',
+  customBackdrops: [],
   layoutPreset: 'rounded_studio',
   hostBgMode: 'remove',
   mcBgMode: 'off',
@@ -100,10 +101,18 @@ export function loadStudioConfig(): StudioConfig {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return { ...DEFAULT_STUDIO_CONFIG };
     const parsed = JSON.parse(raw) as Partial<StudioConfig>;
+    const legacyCustom = (parsed.customBackdropUrl || '').trim();
+    const loadedCustomList = Array.isArray(parsed.customBackdrops)
+      ? parsed.customBackdrops.filter((u): u is string => typeof u === 'string' && u.trim().length > 0).slice(0, 3)
+      : legacyCustom
+        ? [legacyCustom]
+        : [];
     return {
       ...DEFAULT_STUDIO_CONFIG,
       ...parsed,
       ownerContact: (parsed.ownerContact || DEFAULT_STUDIO_CONFIG.ownerContact).trim(),
+      customBackdrops: loadedCustomList,
+      customBackdropUrl: legacyCustom || loadedCustomList[0] || '',
       products: Array.isArray(parsed.products) ? parsed.products : DEFAULT_STUDIO_CONFIG.products,
       segments: Array.isArray(parsed.segments) ? parsed.segments : DEFAULT_STUDIO_CONFIG.segments,
     };

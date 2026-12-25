@@ -57,6 +57,8 @@ export interface StudioConfig {
   aspectRatio: AspectRatio;
   backdropId: StudioBackdropId;
   customBackdropUrl: string;
+  /** Danh sách tối đa 3 ảnh phông nền riêng đã tải lên */
+  customBackdrops?: string[];
   layoutPreset: StudioLayoutPreset;
   hostBgMode: PersonBgMode;
   mcBgMode: PersonBgMode;

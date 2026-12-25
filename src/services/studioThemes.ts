@@ -1,4 +1,10 @@
 export type StudioBackdropId =
+  | 'tv_thoi_su_hd'
+  | 'tv_chinh_luan_vn_hd'
+  | 'tv_ban_tin_sang_hd'
+  | 'tv_tai_chinh_hd'
+  | 'tv_talkshow_go_hd'
+  | 'tv_showroom_vip_hd'
   | 'tdp_wood_globe'
   | 'civic_admin'
   | 'news_tv'
@@ -28,6 +34,66 @@ export interface StudioBackdropTemplate {
 }
 
 export const STUDIO_BACKDROPS: StudioBackdropTemplate[] = [
+  {
+    id: 'tv_thoi_su_hd',
+    name: 'Thời sự Địa cầu HD',
+    tag: 'ĐÀI TH • MỚI',
+    imageUrl: '/backdrops/tv_thoi_su_hd.jpg',
+    backgroundCss: 'linear-gradient(145deg, #0b1630 0%, #1c130d 100%)',
+    accentColor: '#3b82f6',
+    frameBorderColor: 'rgba(96, 165, 250, 0.58)',
+    glowCss: '0 0 28px rgba(59, 130, 246, 0.35)',
+  },
+  {
+    id: 'tv_chinh_luan_vn_hd',
+    name: 'Chính luận Đô thị VN',
+    tag: 'ĐÀI TH • MỚI',
+    imageUrl: '/backdrops/tv_chinh_luan_vn_hd.jpg',
+    backgroundCss: 'linear-gradient(145deg, #0284c7 0%, #e2e8f0 100%)',
+    accentColor: '#dc2626',
+    frameBorderColor: 'rgba(248, 113, 113, 0.6)',
+    glowCss: '0 0 28px rgba(220, 38, 38, 0.32)',
+  },
+  {
+    id: 'tv_ban_tin_sang_hd',
+    name: 'Bản tin Buổi sáng HD',
+    tag: 'ĐÀI TH • MỚI',
+    imageUrl: '/backdrops/tv_ban_tin_sang_hd.jpg',
+    backgroundCss: 'linear-gradient(145deg, #bae6fd 0%, #f8fafc 100%)',
+    accentColor: '#0284c7',
+    frameBorderColor: 'rgba(56, 189, 248, 0.65)',
+    glowCss: '0 0 26px rgba(2, 132, 199, 0.32)',
+  },
+  {
+    id: 'tv_tai_chinh_hd',
+    name: 'Tài chính Quốc tế HD',
+    tag: 'ĐÀI TH • MỚI',
+    imageUrl: '/backdrops/tv_tai_chinh_hd.jpg',
+    backgroundCss: 'linear-gradient(145deg, #091326 0%, #1e293b 100%)',
+    accentColor: '#06b6d4',
+    frameBorderColor: 'rgba(34, 211, 238, 0.58)',
+    glowCss: '0 0 28px rgba(6, 182, 212, 0.34)',
+  },
+  {
+    id: 'tv_talkshow_go_hd',
+    name: 'Talkshow Gỗ ấm HD',
+    tag: 'ĐÀI TH • MỚI',
+    imageUrl: '/backdrops/tv_talkshow_go_hd.jpg',
+    backgroundCss: 'linear-gradient(155deg, #1c130d 0%, #120d0a 58%, #26170c 100%)',
+    accentColor: '#f59e0b',
+    frameBorderColor: 'rgba(251, 191, 36, 0.55)',
+    glowCss: '0 0 28px rgba(245, 158, 11, 0.34)',
+  },
+  {
+    id: 'tv_showroom_vip_hd',
+    name: 'Showroom Bán hàng HD',
+    tag: 'ĐÀI TH • MỚI',
+    imageUrl: '/backdrops/tv_showroom_vip_hd.jpg',
+    backgroundCss: 'linear-gradient(145deg, #2b0b16 0%, #170812 55%, #2b1407 100%)',
+    accentColor: '#fb923c',
+    frameBorderColor: 'rgba(253, 186, 116, 0.62)',
+    glowCss: '0 0 30px rgba(251, 146, 60, 0.36)',
+  },
   {
     id: 'tdp_wood_globe',
     name: 'Trường quay Gỗ & Địa cầu',

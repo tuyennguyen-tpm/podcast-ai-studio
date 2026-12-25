@@ -38,10 +38,10 @@ interface ControlDockProps {
 type DockTab = 'queue' | 'program' | 'news' | 'sales' | 'settings';
 
 const MODE_DEFAULT_BACKDROP: Record<ShowMode, StudioConfig['backdropId']> = {
-  podcast: 'podcast_warm',
-  news: 'news_tv',
-  reportage: 'cinema_doc',
-  sales: 'sales_vip',
+  podcast: 'tv_talkshow_go_hd',
+  news: 'tv_thoi_su_hd',
+  reportage: 'tv_tai_chinh_hd',
+  sales: 'tv_showroom_vip_hd',
 };
 
 export const ControlDock: React.FC<ControlDockProps> = ({
@@ -69,6 +69,75 @@ export const ControlDock: React.FC<ControlDockProps> = ({
   const [newProdStock, setNewProdStock] = useState('');
   const [newProdDesc, setNewProdDesc] = useState('');
   const [newProdImageUrl, setNewProdImageUrl] = useState('');
+
+  const MAX_CUSTOM_BACKDROPS = 3;
+  const customBackdrops = (
+    Array.isArray(config.customBackdrops) && config.customBackdrops.length > 0
+      ? config.customBackdrops
+      : config.customBackdropUrl
+        ? [config.customBackdropUrl]
+        : []
+  ).slice(0, MAX_CUSTOM_BACKDROPS);
+
+  const handleCompressBackdropFiles = (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    const files = Array.from(fileList).filter((f) => f.type.startsWith('image/'));
+    if (!files.length) return;
+    const remaining = MAX_CUSTOM_BACKDROPS - customBackdrops.length;
+    if (remaining <= 0) {
+      window.alert(`Bạn đã tải đủ ${MAX_CUSTOM_BACKDROPS} ảnh nền mẫu. Hãy bấm nút × để xóa bớt 1 ảnh trước khi tải thêm.`);
+      return;
+    }
+    const picked = files.slice(0, remaining);
+    const readOne = (file: File): Promise<string | null> =>
+      new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const maxW = 1280;
+            const scale = Math.min(1, maxW / (img.width || 1));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(img.width * scale));
+            canvas.height = Math.max(1, Math.round(img.height * scale));
+            const ctx = canvas.getContext('2d');
+            if (ctx) {
+              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+              resolve(canvas.toDataURL('image/jpeg', 0.78));
+            } else {
+              resolve(null);
+            }
+          };
+          img.onerror = () => resolve(null);
+          img.src = String(reader.result || '');
+        };
+        reader.onerror = () => resolve(null);
+        reader.readAsDataURL(file);
+      });
+
+    void Promise.all(picked.map(readOne)).then((urls) => {
+      const valid = urls.filter((u): u is string => Boolean(u));
+      if (!valid.length) return;
+      const merged = [...customBackdrops, ...valid].slice(0, MAX_CUSTOM_BACKDROPS);
+      onChange({
+        customBackdrops: merged,
+        customBackdropUrl: valid[valid.length - 1],
+        backdropId: 'custom',
+      });
+    });
+  };
+
+  const handleRemoveCustomBackdrop = (idx: number) => {
+    const removed = customBackdrops[idx];
+    const nextList = customBackdrops.filter((_, i) => i !== idx);
+    const nextActive =
+      config.customBackdropUrl === removed ? nextList[0] || '' : config.customBackdropUrl;
+    onChange({
+      customBackdrops: nextList,
+      customBackdropUrl: nextActive,
+      backdropId: nextList.length === 0 && config.backdropId === 'custom' ? 'tv_thoi_su_hd' : config.backdropId,
+    });
+  };
 
   const handleCompressProductImage = (file: File, onDone: (dataUrl: string) => void) => {
     if (!file.type.startsWith('image/')) return;
@@ -311,50 +380,145 @@ export const ControlDock: React.FC<ControlDockProps> = ({
               })}
             </div>
 
-            {/* Nút tải ảnh nền riêng nhanh ngay dưới 4 loại chương trình */}
-            <label
-              className="studio-btn primary"
-              style={{ width: '100%', padding: '7px 10px', fontSize: '0.76rem', cursor: 'pointer' }}
-            >
-              📤 Tải ảnh phông nền riêng của bạn (tự tách nền Host &amp; MC)
-              <input
-                type="file"
-                accept="image/*"
-                style={{ display: 'none' }}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  e.target.value = '';
-                  if (!file || !file.type.startsWith('image/')) return;
-                  const reader = new FileReader();
-                  reader.onload = () => {
-                    const img = new Image();
-                    img.onload = () => {
-                      const maxW = 1280;
-                      const scale = Math.min(1, maxW / (img.width || 1));
-                      const canvas = document.createElement('canvas');
-                      canvas.width = Math.max(1, Math.round(img.width * scale));
-                      canvas.height = Math.max(1, Math.round(img.height * scale));
-                      const ctx = canvas.getContext('2d');
-                      if (ctx) {
-                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                        onChange({
-                          customBackdropUrl: canvas.toDataURL('image/jpeg', 0.84),
-                          backdropId: 'custom',
-                          hostBgMode: 'remove',
-                          mcBgMode: 'remove',
-                        });
-                      }
-                    };
-                    img.src = String(reader.result || '');
-                  };
-                  reader.readAsDataURL(file);
-                }}
-              />
-            </label>
+            {/* Khu vực tải lên tối đa 3 ảnh phông nền riêng của bạn */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '7px', background: '#131b30', padding: '9px', borderRadius: '10px', border: '1px solid rgba(56,189,248,0.28)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                <span className="field-label" style={{ marginBottom: 0, color: '#bae6fd' }}>
+                  📤 Ảnh phông nền mẫu của bạn ({customBackdrops.length}/{MAX_CUSTOM_BACKDROPS})
+                </span>
+                {customBackdrops.length < MAX_CUSTOM_BACKDROPS && (
+                  <label
+                    className="studio-btn primary"
+                    style={{ padding: '4px 9px', fontSize: '0.7rem', cursor: 'pointer' }}
+                  >
+                    + Tải ảnh (tối đa {MAX_CUSTOM_BACKDROPS})
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      style={{ display: 'none' }}
+                      onChange={(e) => {
+                        handleCompressBackdropFiles(e.target.files);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
+                )}
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
+                {[0, 1, 2].map((slotIdx) => {
+                  const url = customBackdrops[slotIdx];
+                  const isActive = Boolean(url) && config.backdropId === 'custom' && config.customBackdropUrl === url;
+                  if (!url) {
+                    return (
+                      <label
+                        key={slotIdx}
+                        style={{
+                          height: '52px',
+                          borderRadius: '8px',
+                          border: '1px dashed rgba(148,163,184,0.35)',
+                          background: '#090e1b',
+                          color: '#64748b',
+                          fontSize: '0.66rem',
+                          fontWeight: 700,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          cursor: 'pointer',
+                          textAlign: 'center',
+                        }}
+                      >
+                        + Ảnh mẫu {slotIdx + 1}
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          style={{ display: 'none' }}
+                          onChange={(e) => {
+                            handleCompressBackdropFiles(e.target.files);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                    );
+                  }
+                  return (
+                    <div key={slotIdx} style={{ position: 'relative', height: '52px' }}>
+                      <button
+                        type="button"
+                        onClick={() => onChange({ customBackdropUrl: url, backdropId: 'custom' })}
+                        title={`Dùng ảnh mẫu ${slotIdx + 1}`}
+                        style={{
+                          width: '100%',
+                          height: '100%',
+                          borderRadius: '8px',
+                          border: isActive ? '2.5px solid #38bdf8' : '1px solid rgba(148,163,184,0.3)',
+                          backgroundImage: `url("${url}")`,
+                          backgroundSize: 'cover',
+                          backgroundPosition: 'center',
+                          padding: 0,
+                          cursor: 'pointer',
+                          position: 'relative',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <span
+                          style={{
+                            position: 'absolute',
+                            left: '3px',
+                            bottom: '3px',
+                            background: isActive ? '#0284c7' : 'rgba(2,6,23,0.78)',
+                            color: '#fff',
+                            fontSize: '0.58rem',
+                            fontWeight: 800,
+                            padding: '1px 5px',
+                            borderRadius: '4px',
+                          }}
+                        >
+                          {isActive ? '✓ Đang dùng' : `Mẫu ${slotIdx + 1}`}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleRemoveCustomBackdrop(slotIdx);
+                        }}
+                        title="Xóa ảnh mẫu này"
+                        style={{
+                          position: 'absolute',
+                          top: '-4px',
+                          right: '-4px',
+                          width: '17px',
+                          height: '17px',
+                          borderRadius: '50%',
+                          border: '1px solid rgba(255,255,255,0.45)',
+                          background: '#dc2626',
+                          color: '#fff',
+                          fontSize: '0.68rem',
+                          fontWeight: 900,
+                          lineHeight: 1,
+                          padding: 0,
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        ×
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+              <div style={{ fontSize: '0.65rem', color: '#94a3b8' }}>
+                Chọn được 2–3 ảnh cùng lúc. Bấm vào từng ô để đổi phông nền ngay trên sóng!
+              </div>
+            </div>
 
             {/* Bộ chọn Phông nền trường quay đa mẫu */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
-              <div className="field-label" style={{ marginBottom: 0 }}>🎨 Chọn mẫu phông nền trường quay (8 mẫu):</div>
+              <div className="field-label" style={{ marginBottom: 0 }}>🎨 Chọn mẫu phông nền trường quay ({STUDIO_BACKDROPS.length - 1} mẫu • 6 ảnh Đài TH HD):</div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '7px' }}>
                 {STUDIO_BACKDROPS.map((bg) => {
                   const active = (config.backdropId || 'news_tv') === bg.id;
@@ -401,41 +565,25 @@ export const ControlDock: React.FC<ControlDockProps> = ({
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', background: '#131b30', padding: '8px', borderRadius: '9px', border: '1px solid rgba(56,189,248,0.3)' }}>
                   <input
                     className="studio-input"
-                    placeholder="Dán link ảnh nền (.jpg/.png/.webp)..."
+                    placeholder="Hoặc dán link ảnh nền (.jpg/.png/.webp)..."
                     value={config.customBackdropUrl.startsWith('data:') ? '' : config.customBackdropUrl}
                     onChange={(e) => onChange({ customBackdropUrl: e.target.value })}
                   />
-                  <label className="studio-btn primary" style={{ fontSize: '0.74rem', padding: '5px 10px' }}>
-                    📤 Tải ảnh nền từ máy tính
-                    <input
-                      type="file"
-                      accept="image/*"
-                      style={{ display: 'none' }}
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        e.target.value = '';
-                        if (!file) return;
-                        const reader = new FileReader();
-                        reader.onload = () => {
-                          const img = new Image();
-                          img.onload = () => {
-                            const maxW = 1280;
-                            const scale = Math.min(1, maxW / (img.width || 1));
-                            const canvas = document.createElement('canvas');
-                            canvas.width = Math.max(1, Math.round(img.width * scale));
-                            canvas.height = Math.max(1, Math.round(img.height * scale));
-                            const ctx = canvas.getContext('2d');
-                            if (ctx) {
-                              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                              onChange({ customBackdropUrl: canvas.toDataURL('image/jpeg', 0.84) });
-                            }
-                          };
-                          img.src = String(reader.result || '');
-                        };
-                        reader.readAsDataURL(file);
-                      }}
-                    />
-                  </label>
+                  {customBackdrops.length < MAX_CUSTOM_BACKDROPS && (
+                    <label className="studio-btn primary" style={{ fontSize: '0.74rem', padding: '5px 10px', cursor: 'pointer' }}>
+                      📤 Tải thêm ảnh nền từ máy (còn {MAX_CUSTOM_BACKDROPS - customBackdrops.length} ô)
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        style={{ display: 'none' }}
+                        onChange={(e) => {
+                          handleCompressBackdropFiles(e.target.files);
+                          e.target.value = '';
+                        }}
+                      />
+                    </label>
+                  )}
                 </div>
               )}
             </div>
@@ -447,7 +595,7 @@ export const ControlDock: React.FC<ControlDockProps> = ({
               </div>
               {([
                 { label: 'Người dẫn (Host)', key: 'hostBgMode' as const, val: config.hostBgMode || 'remove' },
-                { label: 'MC AI (Simli HD)', key: 'mcBgMode' as const, val: config.mcBgMode || 'remove' },
+                { label: 'MC AI (Simli HD)', key: 'mcBgMode' as const, val: config.mcBgMode || 'off' },
               ]).map((row) => (
                 <div key={row.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
                   <span style={{ fontSize: '0.72rem', fontWeight: 700, color: '#e2e8f0' }}>{row.label}</span>
