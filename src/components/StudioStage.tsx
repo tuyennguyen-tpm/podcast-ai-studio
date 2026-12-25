@@ -68,14 +68,15 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
   const accent = backdrop.accentColor || modeMeta.color;
   const isVertical = config.aspectRatio === '9:16';
   const showDualHost = config.showHostCamera && Boolean(hostStream);
+  const showMcPanel = config.showMcPanel !== false;
   const hasBroll = Boolean(activeSegment?.mediaUrl?.trim());
   const hasIdleVideo = Boolean(config.idleVideoUrl.trim());
   const hasSpeakVideo = Boolean(config.speakingVideoUrl.trim());
   const hasDualVideos = hasIdleVideo || hasSpeakVideo;
   const layout = config.layoutPreset || 'rounded_studio';
-  const isMcPipLayout = !isVertical && showDualHost && layout === 'mc_focus_pip';
-  const isHostPipLayout = !isVertical && showDualHost && layout === 'host_focus_pip';
-  const isSplitTight = layout === 'split_equal';
+  const isMcPipLayout = showMcPanel && !isVertical && showDualHost && layout === 'mc_focus_pip';
+  const isHostPipLayout = showMcPanel && !isVertical && showDualHost && layout === 'host_focus_pip';
+  const isSplitTight = showMcPanel && layout === 'split_equal';
   const isCustomBg = config.backdropId === 'custom' && Boolean(config.customBackdropUrl?.trim());
   const hostBgMode = config.hostBgMode || 'remove';
   const mcBgMode = config.mcBgMode || 'remove';
@@ -123,12 +124,15 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
           gridTemplateColumns:
             isVertical
               ? '1fr'
-              : showDualHost
+              : showDualHost && showMcPanel
                 ? '1fr 1fr'
-                : hasBroll
-                  ? '1.35fr 1fr'
-                  : '1fr',
-          gridTemplateRows: isVertical && (showDualHost || hasBroll) ? '1fr 1fr' : '1fr',
+                : showDualHost && hasBroll
+                  ? '1.25fr 1fr'
+                  : !showDualHost && showMcPanel && hasBroll
+                    ? '1.35fr 1fr'
+                    : '1fr',
+          gridTemplateRows:
+            isVertical && ((showDualHost && showMcPanel) || hasBroll) ? '1fr 1fr' : '1fr',
           gap: isSplitTight ? '8px' : '18px',
           zIndex: 2,
         }}
@@ -220,7 +224,7 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
           </div>
         )}
 
-        {!showDualHost && hasBroll && activeSegment && (
+        {hasBroll && activeSegment && (!showDualHost || !showMcPanel) && (
           <div
             style={{
               position: 'relative',
@@ -263,10 +267,12 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
           </div>
         )}
 
-        {/* Khung MC AI (Simli HD -> 2 Video Nghe/Nói -> Sân khấu sóng âm Studio tự động dự phòng) */}
+        {/* Khung MC AI (ẩn hoàn toàn khi người dùng tắt công tắc MC AI — nhưng giữ thẻ <video> để bật lại tức thì & tắt MediaPipe khi ẩn!) */}
         <div
           style={
-            isMcPipLayout
+            !showMcPanel
+              ? { display: 'none' }
+              : isMcPipLayout
               ? {
                   position: 'absolute',
                   inset: 0,
@@ -331,7 +337,7 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
           <SegmentedCanvasOverlay
             videoRef={webrtcVideoRef}
             mode={mcBgMode}
-            active={simliConnected}
+            active={simliConnected && showMcPanel}
             objectFit={mcTransparentFrame ? 'contain' : 'cover'}
             zIndex={5}
             onStatus={setMcCutoutState}

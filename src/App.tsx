@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Camera, CameraOff, Maximize2, Mic, MicOff, Monitor, Power, Smartphone } from 'lucide-react';
+import { Camera, CameraOff, EyeOff, Maximize2, Mic, MicOff, Monitor, Power, Smartphone, Tv } from 'lucide-react';
 import {
   type AudienceComment,
   type MediaSegment,
@@ -252,13 +252,15 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
     setIsConnecting(true);
     const c = configRef.current;
 
-    // 1. Khởi động Simli HD SONG SONG ngay lập tức (không chờ Gemini + Micro!)
+    // 1. Khởi động Simli HD SONG SONG ngay lập tức (chỉ khi đang bật khung MC AI — tắt khung sẽ tiết kiệm phút Simli!)
+    const showMc = c.showMcPanel !== false;
     const useServerProxy = serverStatus.hasSimli && !c.simliApiKey.trim();
     const hasLocalSimli = Boolean(c.simliApiKey.trim() && c.simliFaceId.trim());
     const hasDualVideos = Boolean(c.idleVideoUrl.trim() || c.speakingVideoUrl.trim());
     const shouldStartSimli =
-      (c.mcEngine === 'simli_hd' && (useServerProxy || hasLocalSimli)) ||
-      (c.mcEngine === 'dual_video' && !hasDualVideos && (useServerProxy || hasLocalSimli));
+      showMc &&
+      ((c.mcEngine === 'simli_hd' && (useServerProxy || hasLocalSimli)) ||
+        (c.mcEngine === 'dual_video' && !hasDualVideos && (useServerProxy || hasLocalSimli)));
 
     if (shouldStartSimli) {
       const simli = new StudioSimliClient();
@@ -301,7 +303,7 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
         },
       });
     } else if (c.mcEngine === 'simli_hd') {
-      setSimliStatus('Chưa nhập Simli Key / Face ID');
+      setSimliStatus(showMc ? 'Chưa nhập Simli Key / Face ID' : 'Đã ẩn khung MC (chỉ giữ giọng nói)');
     }
 
     // 2. Kết nối Gemini Live (bọc try/finally để nút KHÔNG BAO GIỜ bị kẹt ở "Đang kết nối...")
@@ -600,6 +602,16 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
               <button type="button" className="studio-btn" onClick={() => void toggleHostCamera()}>
                 {hostStream ? <Camera size={14} color="#38bdf8" /> : <CameraOff size={14} />}
                 {hostStream ? 'Camera BẬT' : 'Camera Host'}
+              </button>
+
+              <button
+                type="button"
+                className="studio-btn"
+                onClick={() => updateConfig({ showMcPanel: config.showMcPanel === false ? true : false })}
+                title="Ẩn/hiện khung hình MC AI trên sân khấu (khi ẩn, bạn tự ra giữa trường quay; tắt trước khi lên sóng sẽ không tốn phút Simli)"
+              >
+                {config.showMcPanel === false ? <EyeOff size={14} color="#f59e0b" /> : <Tv size={14} color="#38bdf8" />}
+                {config.showMcPanel === false ? 'MC AI: ẨN' : 'MC AI: BẬT'}
               </button>
             </div>
 

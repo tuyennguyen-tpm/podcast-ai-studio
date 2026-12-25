@@ -63,6 +63,8 @@ export interface StudioConfig {
   hostBgMode: PersonBgMode;
   mcBgMode: PersonBgMode;
   showHostCamera: boolean;
+  /** Bật/tắt khung hình MC AI trên sân khấu (ẩn vẫn giữ tiếng MC hậu trường; tắt trước khi live sẽ không mở Simli) */
+  showMcPanel?: boolean;
   autoPilotEnabled: boolean;
   autoFillerSeconds: number;
   maxReplySentences: number;

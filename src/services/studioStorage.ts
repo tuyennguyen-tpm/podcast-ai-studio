@@ -43,6 +43,7 @@ export const DEFAULT_STUDIO_CONFIG: StudioConfig = {
   hostBgMode: 'remove',
   mcBgMode: 'off',
   showHostCamera: true,
+  showMcPanel: true,
   autoPilotEnabled: true,
   autoFillerSeconds: 22,
   maxReplySentences: 3,
@@ -113,6 +114,7 @@ export function loadStudioConfig(): StudioConfig {
       ownerContact: (parsed.ownerContact || DEFAULT_STUDIO_CONFIG.ownerContact).trim(),
       customBackdrops: loadedCustomList,
       customBackdropUrl: legacyCustom || loadedCustomList[0] || '',
+      showMcPanel: parsed.showMcPanel !== false,
       products: Array.isArray(parsed.products) ? parsed.products : DEFAULT_STUDIO_CONFIG.products,
       segments: Array.isArray(parsed.segments) ? parsed.segments : DEFAULT_STUDIO_CONFIG.segments,
     };
