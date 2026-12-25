@@ -603,11 +603,54 @@ export const ControlDock: React.FC<ControlDockProps> = ({
               <input className="studio-input" placeholder="Tiêu đề mục..." value={newSegTitle} onChange={(e) => setNewSegTitle(e.target.value)} />
               <textarea className="studio-textarea" rows={2} placeholder="Nội dung gợi ý hoặc lệnh (VD: Tra cứu tin nóng hôm nay về...)" value={newSegScript} onChange={(e) => setNewSegScript(e.target.value)} />
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 90px', gap: '6px' }}>
-                <input className="studio-input" placeholder="Link ảnh/video B-roll (tùy chọn)..." value={newSegMediaUrl} onChange={(e) => setNewSegMediaUrl(e.target.value)} />
+                <input
+                  className="studio-input"
+                  placeholder="Dán link hoặc tải ảnh/video minh họa..."
+                  value={
+                    newSegMediaUrl.startsWith('data:')
+                      ? '✅ Đã chọn ảnh từ máy'
+                      : newSegMediaUrl.startsWith('blob:')
+                        ? '✅ Đã chọn video từ máy'
+                        : newSegMediaUrl
+                  }
+                  onChange={(e) => setNewSegMediaUrl(e.target.value)}
+                />
                 <select className="studio-select" value={newSegMediaType} onChange={(e) => setNewSegMediaType(e.target.value as 'image' | 'video')}>
                   <option value="image">Ảnh</option>
                   <option value="video">Video</option>
                 </select>
+              </div>
+              <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                <label className="studio-btn primary" style={{ flex: 1, padding: '6px 10px', fontSize: '0.73rem', cursor: 'pointer' }}>
+                  📤 Tải ảnh / video minh họa từ máy tính
+                  <input
+                    type="file"
+                    accept="image/*,video/mp4,video/webm"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!f) return;
+                      if (f.type.startsWith('image/')) {
+                        setNewSegMediaType('image');
+                        handleCompressProductImage(f, setNewSegMediaUrl);
+                      } else if (f.type.startsWith('video/')) {
+                        setNewSegMediaType('video');
+                        setNewSegMediaUrl(URL.createObjectURL(f));
+                      }
+                    }}
+                  />
+                </label>
+                {newSegMediaUrl && (
+                  <button
+                    type="button"
+                    className="studio-btn"
+                    style={{ padding: '6px 9px', fontSize: '0.72rem' }}
+                    onClick={() => setNewSegMediaUrl('')}
+                  >
+                    Xóa
+                  </button>
+                )}
               </div>
               <button
                 type="button"

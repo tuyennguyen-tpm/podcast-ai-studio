@@ -1,4 +1,6 @@
 export type StudioBackdropId =
+  | 'tdp_wood_globe'
+  | 'civic_admin'
   | 'news_tv'
   | 'podcast_warm'
   | 'cyber_ai'
@@ -26,6 +28,26 @@ export interface StudioBackdropTemplate {
 }
 
 export const STUDIO_BACKDROPS: StudioBackdropTemplate[] = [
+  {
+    id: 'tdp_wood_globe',
+    name: 'Trường quay Gỗ & Địa cầu',
+    tag: 'MẪU ĐẸP 1',
+    imageUrl: '/backdrops/tdp_wood_globe_3d.svg',
+    backgroundCss: 'linear-gradient(145deg, #0b1630 0%, #1c130d 100%)',
+    accentColor: '#3b82f6',
+    frameBorderColor: 'rgba(96, 165, 250, 0.55)',
+    glowCss: '0 0 28px rgba(59, 130, 246, 0.35)',
+  },
+  {
+    id: 'civic_admin',
+    name: 'Thông tin & Hành chính',
+    tag: 'MẪU ĐẸP 2',
+    imageUrl: '/backdrops/civic_admin_3d.svg',
+    backgroundCss: 'linear-gradient(145deg, #0284c7 0%, #e0f2fe 100%)',
+    accentColor: '#dc2626',
+    frameBorderColor: 'rgba(56, 189, 248, 0.65)',
+    glowCss: '0 0 28px rgba(2, 132, 199, 0.35)',
+  },
   {
     id: 'news_tv',
     name: 'Thời sự 3D Truyền hình',
