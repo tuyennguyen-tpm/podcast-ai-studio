@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <defs>
+    <linearGradient id="vipWall" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3a0d1c"/>
+      <stop offset="50%" stop-color="#1e0814"/>
+      <stop offset="100%" stop-color="#3b1908"/>
+    </linearGradient>
+    <radialGradient id="goldCenter" cx="50%" cy="42%" r="52%">
+      <stop offset="0%" stop-color="#fde68a" stop-opacity="0.34"/>
+      <stop offset="45%" stop-color="#fb923c" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#1e0814" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="goldStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fef3c7"/>
+      <stop offset="45%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#fb7185"/>
+    </linearGradient>
+    <linearGradient id="marblePedestal" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#e7e5e4"/>
+      <stop offset="45%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#d6d3d1"/>
+    </linearGradient>
+    <linearGradient id="vipFloor" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#4c1d24"/>
+      <stop offset="40%" stop-color="#1f0a12"/>
+      <stop offset="100%" stop-color="#0b0307"/>
+    </linearGradient>
+    <filter id="goldGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="10" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="bokeh" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="18"/>
+    </filter>
+  </defs>
+
+  <rect width="1920" height="1080" fill="url(#vipWall)"/>
+  <rect width="1920" height="1080" fill="url(#goldCenter)"/>
+
+  <!-- Luxury curved showroom arches with glowing gold LED strips -->
+  <path d="M 380 860 L 380 390 A 580 320 0 0 1 1540 390 L 1540 860" fill="rgba(255,255,255,0.035)" stroke="url(#goldStroke)" stroke-width="8" filter="url(#goldGlow)"/>
+  <path d="M 480 860 L 480 420 A 480 260 0 0 1 1440 420 L 1440 860" fill="none" stroke="#fde68a" stroke-width="3" opacity="0.65"/>
+
+  <!-- Symmetrical side display arches -->
+  <path d="M 70 860 L 70 360 A 130 130 0 0 1 330 360 L 330 860" fill="rgba(251,146,60,0.06)" stroke="url(#goldStroke)" stroke-width="4" opacity="0.8"/>
+  <path d="M 1590 860 L 1590 360 A 130 130 0 0 1 1850 360 L 1850 860" fill="rgba(251,146,60,0.06)" stroke="url(#goldStroke)" stroke-width="4" opacity="0.8"/>
+
+  <!-- Soft sparkling studio bokeh lights -->
+  <g fill="#fde68a" filter="url(#bokeh)" opacity="0.34">
+    <circle cx="200" cy="240" r="36"/>
+    <circle cx="1720" cy="250" r="42"/>
+    <circle cx="660" cy="290" r="24"/>
+    <circle cx="1260" cy="285" r="26"/>
+    <circle cx="960" cy="180" r="48"/>
+  </g>
+  <g fill="#fb7185" filter="url(#bokeh)" opacity="0.28">
+    <circle cx="420" cy="680" r="52"/>
+    <circle cx="1500" cy="680" r="52"/>
+  </g>
+
+  <!-- Glossy luxury reflective floor -->
+  <polygon points="0,855 1920,855 1920,1080 0,1080" fill="url(#vipFloor)"/>
+  <ellipse cx="960" cy="885" rx="640" ry="70" fill="#fbbf24" opacity="0.16" filter="url(#bokeh)"/>
+
+  <!-- Illuminated marble display pedestals (left & right for sales vibe) -->
+  <g>
+    <rect x="125" y="610" width="150" height="270" rx="8" fill="url(#marblePedestal)" opacity="0.9"/>
+    <ellipse cx="200" cy="610" rx="75" ry="18" fill="#fef3c7" stroke="#f59e0b" stroke-width="3"/>
+    <rect x="130" y="640" width="140" height="5" fill="#fbbf24" filter="url(#goldGlow)"/>
+
+    <rect x="1645" y="610" width="150" height="270" rx="8" fill="url(#marblePedestal)" opacity="0.9"/>
+    <ellipse cx="1720" cy="610" rx="75" ry="18" fill="#fef3c7" stroke="#f59e0b" stroke-width="3"/>
+    <rect x="1650" y="640" width="140" height="5" fill="#fbbf24" filter="url(#goldGlow)"/>
+  </g>
+</svg>

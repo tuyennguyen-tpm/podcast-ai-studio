@@ -94,16 +94,19 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
     >
       <audio ref={webrtcAudioRef} autoPlay playsInline style={{ display: 'none' }} />
 
-      {/* Phông nền trường quay đa mẫu (8 mẫu sẵn + ảnh nền riêng) */}
+      {/* Phông nền trường quay 3D chuyên nghiệp (6 mẫu trường quay 3D + Talkshow + ảnh nền riêng) */}
       <div
         style={{
           position: 'absolute',
           inset: 0,
           backgroundImage: isCustomBg
-            ? `linear-gradient(rgba(2,6,23,0.38), rgba(2,6,23,0.52)), url("${config.customBackdropUrl}")`
-            : backdrop.backgroundCss,
+            ? `linear-gradient(rgba(2,6,23,0.32), rgba(2,6,23,0.44)), url("${config.customBackdropUrl}")`
+            : backdrop.imageUrl
+              ? `url("${backdrop.imageUrl}")`
+              : backdrop.backgroundCss,
           backgroundSize: 'cover',
           backgroundPosition: 'center',
+          backgroundColor: '#050811',
         }}
       />
 

@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <defs>
+    <linearGradient id="cyberBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#07041c"/>
+      <stop offset="52%" stop-color="#111036"/>
+      <stop offset="100%" stop-color="#051c2e"/>
+    </linearGradient>
+    <radialGradient id="coreGlow" cx="50%" cy="46%" r="48%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.34"/>
+      <stop offset="45%" stop-color="#a855f7" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#07041c" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="cyGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="8" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <pattern id="hexGrid" width="84" height="72" patternUnits="userSpaceOnUse">
+      <polygon points="21,2 63,2 82,36 63,70 21,70 2,36" fill="none" stroke="#22d3ee" stroke-opacity="0.16" stroke-width="1.5"/>
+    </pattern>
+  </defs>
+
+  <rect width="1920" height="1080" fill="url(#cyberBg)"/>
+  <rect width="1920" height="740" fill="url(#hexGrid)"/>
+  <rect width="1920" height="1080" fill="url(#coreGlow)"/>
+
+  <!-- Futuristic holographic concentric studio rings -->
+  <g transform="translate(960, 440)" fill="none" filter="url(#cyGlow)">
+    <circle r="310" stroke="#a855f7" stroke-width="5" stroke-opacity="0.6" stroke-dasharray="180 40"/>
+    <circle r="240" stroke="#22d3ee" stroke-width="4" stroke-opacity="0.7" stroke-dasharray="90 35"/>
+    <ellipse rx="560" ry="120" stroke="#22d3ee" stroke-width="2.5" stroke-opacity="0.38"/>
+    <ellipse rx="680" ry="155" stroke="#a855f7" stroke-width="2.5" stroke-opacity="0.34"/>
+  </g>
+
+  <!-- 3D neon horizon perspective floor -->
+  <rect x="0" y="725" width="1920" height="355" fill="#06081a"/>
+  <line x1="0" y1="725" x2="1920" y2="725" stroke="#22d3ee" stroke-width="4" filter="url(#cyGlow)"/>
+  <g stroke="#a855f7" stroke-opacity="0.36" stroke-width="1.8">
+    <line x1="960" y1="725" x2="960" y2="1080"/>
+    <line x1="780" y1="725" x2="480" y2="1080"/>
+    <line x1="1140" y1="725" x2="1440" y2="1080"/>
+    <line x1="600" y1="725" x2="0" y2="1080"/>
+    <line x1="1320" y1="725" x2="1920" y2="1080"/>
+    <line x1="0" y1="785" x2="1920" y2="785" stroke="#22d3ee" stroke-opacity="0.28"/>
+    <line x1="0" y1="860" x2="1920" y2="860" stroke="#22d3ee" stroke-opacity="0.28"/>
+    <line x1="0" y1="955" x2="1920" y2="955" stroke="#22d3ee" stroke-opacity="0.28"/>
+  </g>
+</svg>

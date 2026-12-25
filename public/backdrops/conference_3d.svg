@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <defs>
+    <linearGradient id="hallWall" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#071636"/>
+      <stop offset="55%" stop-color="#102b63"/>
+      <stop offset="100%" stop-color="#050e24"/>
+    </linearGradient>
+    <radialGradient id="stageLight" cx="50%" cy="18%" r="60%">
+      <stop offset="0%" stop-color="#93c5fd" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#1e40af" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#050e24" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="goldUp" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="16"/>
+    </filter>
+  </defs>
+
+  <rect width="1920" height="1080" fill="url(#hallWall)"/>
+  <rect width="1920" height="900" fill="url(#stageLight)"/>
+
+  <!-- Grand curved conference wall with golden architectural uplight columns -->
+  <g>
+    <rect x="140" y="140" width="52" height="680" fill="#17387d" stroke="#fbbf24" stroke-opacity="0.45" stroke-width="2"/>
+    <ellipse cx="166" cy="790" rx="58" ry="120" fill="#fbbf24" opacity="0.16" filter="url(#goldUp)"/>
+
+    <rect x="420" y="170" width="46" height="640" fill="#17387d" stroke="#fbbf24" stroke-opacity="0.4" stroke-width="2"/>
+    <ellipse cx="443" cy="780" rx="52" ry="110" fill="#60a5fa" opacity="0.18" filter="url(#goldUp)"/>
+
+    <rect x="1454" y="170" width="46" height="640" fill="#17387d" stroke="#fbbf24" stroke-opacity="0.4" stroke-width="2"/>
+    <ellipse cx="1477" cy="780" rx="52" ry="110" fill="#60a5fa" opacity="0.18" filter="url(#goldUp)"/>
+
+    <rect x="1728" y="140" width="52" height="680" fill="#17387d" stroke="#fbbf24" stroke-opacity="0.45" stroke-width="2"/>
+    <ellipse cx="1754" cy="790" rx="58" ry="120" fill="#fbbf24" opacity="0.16" filter="url(#goldUp)"/>
+  </g>
+
+  <!-- Central conference backdrop screen -->
+  <rect x="520" y="180" width="880" height="520" rx="14" fill="#081c45" stroke="#fbbf24" stroke-opacity="0.6" stroke-width="3"/>
+  <rect x="540" y="200" width="840" height="480" rx="8" fill="#0e327a" opacity="0.55"/>
+
+  <!-- Stage podium steps & glossy reflective floor -->
+  <path d="M 0 845 Q 960 770 1920 845 L 1920 1080 L 0 1080 Z" fill="#06122e"/>
+  <path d="M 100 845 Q 960 780 1820 845" fill="none" stroke="#fbbf24" stroke-width="4" opacity="0.7"/>
+  <path d="M 0 925 Q 960 865 1920 925" fill="none" stroke="#60a5fa" stroke-width="2" opacity="0.4"/>
+</svg>

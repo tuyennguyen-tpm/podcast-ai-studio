@@ -373,8 +373,10 @@ export const ControlDock: React.FC<ControlDockProps> = ({
                         border: active ? `2.5px solid ${bg.accentColor}` : '1px solid rgba(148,163,184,0.24)',
                         backgroundImage:
                           bg.id === 'custom' && config.customBackdropUrl
-                            ? `linear-gradient(rgba(2,6,23,0.4), rgba(2,6,23,0.6)), url("${config.customBackdropUrl}")`
-                            : bg.backgroundCss,
+                            ? `linear-gradient(rgba(2,6,23,0.35), rgba(2,6,23,0.55)), url("${config.customBackdropUrl}")`
+                            : bg.imageUrl
+                              ? `linear-gradient(rgba(2,6,23,0.18), rgba(2,6,23,0.52)), url("${bg.imageUrl}")`
+                              : bg.backgroundCss,
                         backgroundSize: 'cover',
                         backgroundPosition: 'center',
                         color: '#ffffff',
