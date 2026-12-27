@@ -8,7 +8,7 @@ import {
   type StudioConfig,
 } from './types';
 import { loadStudioConfig, MODE_LABELS, saveStudioConfig } from './services/studioStorage';
-import { StudioGeminiLiveClient } from './services/geminiLive';
+import { getVietnamTimeInfo, StudioGeminiLiveClient } from './services/geminiLive';
 import { resampleTo16kInt16, StudioSimliClient } from './services/simliClient';
 import {
   fetchFacebookComments,
@@ -140,7 +140,9 @@ function StudioHostApp() {
         : 'Chưa có kịch bản.';
 
     const hostDisplay = (c.hostName || c.ownerContact.split('-')[0] || 'anh Kim Tuyến').trim();
+    const vnNow = getVietnamTimeInfo();
     return `Bạn là ${c.mcName}, đang dẫn TRỰC TIẾP chương trình "${c.showTitle}" — chủ đề "${c.episodeTitle}" cùng người dẫn chương trình (Host) là ${hostDisplay}.
+THỜI GIAN HIỆN TẠI KHI BẮT ĐẦU PHIÊN (GIỜ VIỆT NAM GMT+7): ${vnNow.formatted}.
 CHẾ ĐỘ PHÁT SÓNG: ${meta.label} (${meta.desc}).
 PHONG CÁCH: ${c.mcPersona}
 
@@ -155,6 +157,7 @@ QUY TẮC ĐỐI THOẠI 100% THỜI GIAN THỰC NHƯ 2 NGƯỜI THẬT (CHUẨN
 - LUÔN ghi nhớ Host (người đang nói chuyện trực tiếp qua micro với bạn) là **${hostDisplay}**. Khi chào hỏi mở đầu hoặc đối đáp qua micro, LUÔN gọi đúng là "${hostDisplay}" (tuyệt đối không nhầm Host với khán giả bình luận).
 - Khi trả lời bình luận khán giả: LUÔN gọi đúng tên khán giả trước ("Dạ chào anh/chị...").
 - Khi là câu hỏi thời sự, giá vàng, thời tiết, tin nóng mới nhất: chủ động dùng Google Search trực tuyến để trả lời chuẩn xác theo thời gian thực.
+- CẬP NHẬT GIỜ VIỆT NAM THỜI GIAN THỰC (BẮT BUỘC): khi được hỏi "mấy giờ rồi", "hôm nay thứ mấy", "ngày bao nhiêu", hoặc trước khi chào theo buổi (sáng/trưa/chiều/tối), hãy gọi công cụ \`get_current_vietnam_time\` để đọc chính xác giờ phút Việt Nam (\`Asia/Ho_Chi_Minh\`, GMT+7) ngay lúc đó — tuyệt đối không đoán mò hoặc dùng lại giờ cũ lúc mới lên sóng.
 - Khi ở chế độ bán hàng: CHỈ báo đúng giá & khuyến mãi trong danh sách sản phẩm bên dưới (tuyệt đối không tự bịa giá). Hãy bán hàng tự nhiên, hào hứng, duyên dáng như MC livestream chuyên nghiệp trên TikTok/Shopee Live: luôn nhắc MÃ chốt đơn (SP1, SP2, SP3...), so sánh giá gốc và giá ưu đãi trên live, kêu gọi khách bình luận "MÃ + SĐT/Size/Màu" để giữ suất.
 
 DANH SÁCH SẢN PHẨM BÁN HÀNG:
@@ -342,8 +345,9 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
               setLiveSubtitle('Đã lên sóng trực tiếp! MC AI đang mở đầu chương trình...');
               setTimeout(() => {
                 const hostDisplay = (c.hostName || c.ownerContact.split('-')[0] || 'anh Kim Tuyến').trim();
+                const vnNow = getVietnamTimeInfo();
                 geminiRef.current?.sendPrompt(
-                  `Hãy nói 1-2 câu mở đầu chào ${hostDisplay} (người dẫn chương trình đồng hành cùng bạn) và chào mừng quý khán giả đến với chương trình "${c.showTitle}" — chủ đề "${c.episodeTitle}", rồi mời mọi người gửi bình luận tương tác.`,
+                  `Hiện tại theo giờ Việt Nam là ${vnNow.formatted}. Hãy nói 1-2 câu mở đầu chào đúng buổi (${vnNow.partOfDay}) tới ${hostDisplay} (người dẫn chương trình đồng hành cùng bạn) và quý khán giả đến với chương trình "${c.showTitle}" — chủ đề "${c.episodeTitle}", rồi mời mọi người gửi bình luận tương tác.`,
                   false
                 );
               }, 350);

@@ -3,7 +3,36 @@ import { Mic, Radio, ShoppingBag, Tv, Video } from 'lucide-react';
 import type { AudienceComment, MediaSegment, ProductItem, StudioConfig } from '../types';
 import { MODE_LABELS } from '../services/studioStorage';
 import { getBackdropTemplate } from '../services/studioThemes';
+import { getVietnamTimeInfo } from '../services/geminiLive';
 import { SegmentedCanvasOverlay } from './SegmentedCanvasOverlay';
+
+/** Đồng hồ giờ Việt Nam (GMT+7) tách riêng để nhảy mỗi giây mà không làm render lại video/sân khấu */
+const VietnamLiveClock: React.FC<{ compact?: boolean }> = React.memo(({ compact }) => {
+  const [info, setInfo] = useState(() => getVietnamTimeInfo());
+  useEffect(() => {
+    const id = window.setInterval(() => setInfo(getVietnamTimeInfo()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  return (
+    <div
+      style={{
+        background: 'rgba(2,6,23,0.84)',
+        border: '1px solid rgba(56,189,248,0.42)',
+        color: '#e0f2fe',
+        padding: compact ? '3px 7px' : '4px 9px',
+        borderRadius: '7px',
+        fontSize: compact ? '0.62rem' : '0.7rem',
+        fontWeight: 800,
+        fontVariantNumeric: 'tabular-nums',
+        whiteSpace: 'nowrap',
+        flexShrink: 0,
+      }}
+      title="Giờ Việt Nam (GMT+7) thời gian thực"
+    >
+      🕒 {info.time}{compact ? '' : ` • ${info.date}`}
+    </div>
+  );
+});
 
 interface StudioStageProps {
   config: StudioConfig;
@@ -666,7 +695,8 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0, flexWrap: isVertical ? 'wrap' : 'nowrap' }}>
+          <VietnamLiveClock compact={isVertical} />
           {config.ownerContact && (
             <div
               style={{

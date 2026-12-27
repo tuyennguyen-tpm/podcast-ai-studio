@@ -97,6 +97,48 @@ function base64ToFloat32Pcm(base64: string): Float32Array {
   return out;
 }
 
+export function getVietnamTimeInfo(now: Date = new Date()) {
+  const tz = 'Asia/Ho_Chi_Minh';
+  const time = new Intl.DateTimeFormat('vi-VN', {
+    timeZone: tz,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).format(now);
+  const date = new Intl.DateTimeFormat('vi-VN', {
+    timeZone: tz,
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(now);
+  const weekday = new Intl.DateTimeFormat('vi-VN', {
+    timeZone: tz,
+    weekday: 'long',
+  }).format(now);
+  const hourNum = Number(
+    new Intl.DateTimeFormat('en-US', { timeZone: tz, hour: '2-digit', hour12: false }).format(now)
+  );
+  const partOfDay =
+    hourNum >= 5 && hourNum < 11
+      ? 'buổi sáng'
+      : hourNum >= 11 && hourNum < 13
+        ? 'buổi trưa'
+        : hourNum >= 13 && hourNum < 18
+          ? 'buổi chiều'
+          : hourNum >= 18 && hourNum < 22
+            ? 'buổi tối'
+            : 'ban đêm';
+  return {
+    time,
+    date,
+    weekday,
+    partOfDay,
+    timezone: 'Asia/Ho_Chi_Minh (GMT+7)',
+    formatted: `${time} (${partOfDay}), ${weekday}, ngày ${date} (giờ Việt Nam GMT+7)`,
+  };
+}
+
 export class StudioGeminiLiveClient {
   private session: Session | null = null;
   private mediaStream: MediaStream | null = null;
@@ -305,6 +347,22 @@ export class StudioGeminiLiveClient {
       }
 
       if (tier === 'full') {
+        liveConfig.tools = [
+          { googleSearch: {} },
+          {
+            functionDeclarations: [
+              {
+                name: 'get_current_vietnam_time',
+                description:
+                  'Lấy ngày giờ hiện tại CHÍNH XÁC theo thời gian thực tại Việt Nam (múi giờ Asia/Ho_Chi_Minh, GMT+7). Luôn gọi công cụ này khi người dùng hoặc khán giả hỏi mấy giờ rồi, hôm nay thứ mấy, ngày bao nhiêu, buổi nào.',
+                parameters: {
+                  type: 'OBJECT',
+                  properties: {},
+                },
+              },
+            ],
+          },
+        ];
         liveConfig.contextWindowCompression = { slidingWindow: {} };
         liveConfig.sessionResumption = this.resumptionHandle ? { handle: this.resumptionHandle } : {};
       }
@@ -451,6 +509,22 @@ export class StudioGeminiLiveClient {
   private handleMessage(msg: LiveServerMessage): void {
     if (msg.sessionResumptionUpdate?.newHandle && msg.sessionResumptionUpdate?.resumable !== false) {
       this.resumptionHandle = msg.sessionResumptionUpdate.newHandle;
+    }
+    if (msg.toolCall?.functionCalls && msg.toolCall.functionCalls.length > 0 && this.session) {
+      const responses = msg.toolCall.functionCalls
+        .filter((fc) => fc.name === 'get_current_vietnam_time')
+        .map((fc) => ({
+          id: fc.id,
+          name: fc.name,
+          response: getVietnamTimeInfo(),
+        }));
+      if (responses.length > 0) {
+        try {
+          this.session.sendToolResponse({ functionResponses: responses });
+        } catch {
+          // ignore
+        }
+      }
     }
     const c = msg.serverContent;
     if (!c) return;
