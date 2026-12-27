@@ -96,6 +96,7 @@ export interface StudioConfig {
   youtubeUrl: string;
   youtubeApiKey: string;
   tiktokEnabled: boolean;
+  tiktokUsername?: string;
   tiktokBridgeUrl: string;
   facebookEnabled: boolean;
   facebookLiveVideoId: string;

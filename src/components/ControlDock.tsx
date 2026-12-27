@@ -1171,7 +1171,34 @@ export const ControlDock: React.FC<ControlDockProps> = ({
                 TikTok Live (qua file cầu nối .bat trên máy)
               </label>
               {config.tiktokEnabled && (
-                <input className="studio-input" placeholder="ws://localhost:8765" value={config.tiktokBridgeUrl} onChange={(e) => onChange({ tiktokBridgeUrl: e.target.value })} />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
+                  <div style={{ display: 'flex', gap: '5px' }}>
+                    <input
+                      className="studio-input"
+                      placeholder="Nhập ID / @tên kênh TikTok đang Live..."
+                      value={config.tiktokUsername || ''}
+                      onChange={(e) => onChange({ tiktokUsername: e.target.value.replace(/^@/, '') })}
+                    />
+                    <button
+                      type="button"
+                      className="studio-btn primary"
+                      style={{ flexShrink: 0, padding: '6px 10px', fontSize: '0.72rem' }}
+                      onClick={() =>
+                        window.dispatchEvent(
+                          new CustomEvent('tiktok-bridge-connect', {
+                            detail: (config.tiktokUsername || '').replace(/^@/, '').trim(),
+                          })
+                        )
+                      }
+                    >
+                      Kết nối
+                    </button>
+                  </div>
+                  <div style={{ fontSize: '0.67rem', color: '#94a3b8', lineHeight: 1.35 }}>
+                    Trạng thái: <strong style={{ color: '#e2e8f0' }}>{feedStatuses.tiktok}</strong> • Chỉ cần mở file <code>CHAY_CAU_NOI_TIKTOK.bat</code> 1 lần, đổi ID kênh ngay tại đây!
+                  </div>
+                  <input className="studio-input" placeholder="ws://localhost:8765" value={config.tiktokBridgeUrl} onChange={(e) => onChange({ tiktokBridgeUrl: e.target.value })} />
+                </div>
               )}
 
               {/* Facebook Fanpage */}

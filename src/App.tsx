@@ -513,20 +513,53 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
     };
   }, [config.facebookEnabled, config.facebookLiveVideoId, config.facebookAccessToken, ingestComments]);
 
-  // TikTok Live local bridge WebSocket
+  // TikTok Live local bridge WebSocket (mở .bat 1 lần, đổi ID kênh ngay trên web!)
   useEffect(() => {
     if (!config.tiktokEnabled || !config.tiktokBridgeUrl.trim()) {
       setFeedStatuses((s) => ({ ...s, tiktok: 'Tắt' }));
       return;
     }
     let ws: WebSocket | null = null;
+    const sendConnect = (name?: string) => {
+      const clean = String(name ?? configRef.current.tiktokUsername ?? '').replace(/^@/, '').trim();
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      if (clean) {
+        ws.send(JSON.stringify({ action: 'connect', username: clean }));
+      }
+    };
+    const onManualConnect = (ev: Event) => {
+      const detail = (ev as CustomEvent<string>).detail;
+      sendConnect(detail);
+    };
+    window.addEventListener('tiktok-bridge-connect', onManualConnect);
+
     try {
       ws = new WebSocket(config.tiktokBridgeUrl.trim());
-      setFeedStatuses((s) => ({ ...s, tiktok: 'Đang nối...' }));
-      ws.onopen = () => setFeedStatuses((s) => ({ ...s, tiktok: '🟢 Đang hút' }));
+      setFeedStatuses((s) => ({ ...s, tiktok: 'Đang nối cầu nối...' }));
+      ws.onopen = () => {
+        const clean = (configRef.current.tiktokUsername || '').replace(/^@/, '').trim();
+        if (clean) {
+          ws?.send(JSON.stringify({ action: 'connect', username: clean }));
+          setFeedStatuses((s) => ({ ...s, tiktok: `Đang nối @${clean}...` }));
+        } else {
+          setFeedStatuses((s) => ({ ...s, tiktok: '🟡 Sẵn sàng — nhập ID kênh' }));
+        }
+      };
       ws.onmessage = (ev) => {
         try {
           const msg = JSON.parse(String(ev.data || '{}'));
+          if (msg?.type === 'status') {
+            if (msg.status === 'connected') {
+              setFeedStatuses((s) => ({ ...s, tiktok: `🟢 Đang hút @${msg.username}` }));
+            } else if (msg.status === 'connecting') {
+              setFeedStatuses((s) => ({ ...s, tiktok: `Đang nối @${msg.username}...` }));
+            } else if (msg.status === 'error') {
+              setFeedStatuses((s) => ({ ...s, tiktok: `⚠️ ${msg.detail || 'Lỗi kết nối'}` }));
+            } else {
+              setFeedStatuses((s) => ({ ...s, tiktok: '🟡 Sẵn sàng — nhập ID kênh' }));
+            }
+            return;
+          }
           if (msg?.text && msg?.author) {
             ingestComments([
               {
@@ -545,7 +578,10 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
     } catch {
       setFeedStatuses((s) => ({ ...s, tiktok: 'Sai URL' }));
     }
-    return () => { try { ws?.close(); } catch {} };
+    return () => {
+      window.removeEventListener('tiktok-bridge-connect', onManualConnect);
+      try { ws?.close(); } catch {}
+    };
   }, [config.tiktokEnabled, config.tiktokBridgeUrl, ingestComments]);
 
   // ─── GỬI KHUNG HÌNH CAMERA CHO MC AI NHÌN THỜI GIAN THỰC (~1.5 giây/ảnh JPEG 512px siêu nhẹ) ───

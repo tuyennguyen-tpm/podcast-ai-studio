@@ -68,6 +68,7 @@ export const DEFAULT_STUDIO_CONFIG: StudioConfig = {
   youtubeUrl: '',
   youtubeApiKey: '',
   tiktokEnabled: false,
+  tiktokUsername: '',
   tiktokBridgeUrl: 'ws://localhost:8765',
   facebookEnabled: false,
   facebookLiveVideoId: '',
