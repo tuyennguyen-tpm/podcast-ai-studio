@@ -27,6 +27,8 @@ export interface ProductItem {
   stockNote?: string;
   description: string;
   imageUrl?: string;
+  /** Clip video ngắn (.mp4/.webm hoặc link) quay cảnh cầm sản phẩm trên tay để chiếu trực tiếp khi MC chào bán */
+  videoUrl?: string;
 }
 
 export interface MediaSegment {

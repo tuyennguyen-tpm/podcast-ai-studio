@@ -53,6 +53,7 @@ function StudioHostApp() {
   isSpeakingRef.current = isSpeaking;
 
   const [micMuted, setMicMuted] = useState(false);
+  const [mcVisionEnabled, setMcVisionEnabled] = useState(false);
   const [cleanMode, setCleanMode] = useState(false);
   const [liveSubtitle, setLiveSubtitle] = useState('');
   const [hostSubtitle, setHostSubtitle] = useState('');
@@ -157,6 +158,7 @@ QUY TẮC ĐỐI THOẠI 100% THỜI GIAN THỰC NHƯ 2 NGƯỜI THẬT (CHUẨN
 - LUÔN ghi nhớ Host (người đang nói chuyện trực tiếp qua micro với bạn) là **${hostDisplay}**. Khi chào hỏi mở đầu hoặc đối đáp qua micro, LUÔN gọi đúng là "${hostDisplay}" (tuyệt đối không nhầm Host với khán giả bình luận).
 - Khi trả lời bình luận khán giả: LUÔN gọi đúng tên khán giả trước ("Dạ chào anh/chị...").
 - Khi là câu hỏi thời sự, giá vàng, thời tiết, tin nóng mới nhất: chủ động dùng Google Search trực tuyến để trả lời chuẩn xác theo thời gian thực.
+- NHÌN QUA CAMERA HOST (KHI ĐƯỢC BẬT): nếu có hình ảnh trực tiếp từ Camera gửi tới, hãy quan sát kỹ vật thể, sản phẩm bạn cầm trên tay, màu sắc, kiểu dáng, chữ trên bao bì, bối cảnh xung quanh rồi mô tả và tư vấn tự nhiên như đang ngồi cạnh ${hostDisplay}. Nếu nhìn chưa rõ, cứ nhờ ${hostDisplay} đưa gần Camera hơn chút.
 - CẬP NHẬT GIỜ VIỆT NAM THỜI GIAN THỰC (BẮT BUỘC): khi được hỏi "mấy giờ rồi", "hôm nay thứ mấy", "ngày bao nhiêu", hoặc trước khi chào theo buổi (sáng/trưa/chiều/tối), hãy gọi công cụ \`get_current_vietnam_time\` để đọc chính xác giờ phút Việt Nam (\`Asia/Ho_Chi_Minh\`, GMT+7) ngay lúc đó — tuyệt đối không đoán mò hoặc dùng lại giờ cũ lúc mới lên sóng.
 - Khi ở chế độ bán hàng: CHỈ báo đúng giá & khuyến mãi trong danh sách sản phẩm bên dưới (tuyệt đối không tự bịa giá). Hãy bán hàng tự nhiên, hào hứng, duyên dáng như MC livestream chuyên nghiệp trên TikTok/Shopee Live: luôn nhắc MÃ chốt đơn (SP1, SP2, SP3...), so sánh giá gốc và giá ưu đãi trên live, kêu gọi khách bình luận "MÃ + SĐT/Size/Màu" để giữ suất.
 
@@ -545,6 +547,44 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
     return () => { try { ws?.close(); } catch {} };
   }, [config.tiktokEnabled, config.tiktokBridgeUrl, ingestComments]);
 
+  // ─── GỬI KHUNG HÌNH CAMERA CHO MC AI NHÌN THỜI GIAN THỰC (~1.5 giây/ảnh JPEG 512px siêu nhẹ) ───
+  useEffect(() => {
+    if (!isLive || !mcVisionEnabled || !hostStream) return;
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    video.srcObject = hostStream;
+    void video.play().catch(() => {});
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+
+    const sendOneFrame = () => {
+      if (!geminiRef.current?.connected || !ctx || video.readyState < 2 || !video.videoWidth) return;
+      const maxW = 512;
+      const scale = Math.min(1, maxW / video.videoWidth);
+      const w = Math.max(160, Math.round(video.videoWidth * scale));
+      const h = Math.max(90, Math.round(video.videoHeight * scale));
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      ctx.drawImage(video, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.62);
+      const base64 = dataUrl.split(',')[1];
+      if (base64) {
+        geminiRef.current.sendVideoFrame(base64);
+      }
+    };
+
+    const startTimer = window.setTimeout(sendOneFrame, 450);
+    const id = window.setInterval(sendOneFrame, 1500);
+    return () => {
+      window.clearTimeout(startTimer);
+      window.clearInterval(id);
+      video.srcObject = null;
+    };
+  }, [isLive, mcVisionEnabled, hostStream]);
+
   // ─── BỘ MÁY TỰ ĐỘNG 100% (AUTO-PILOT): TỰ TRẢ LỜI BÌNH LUẬN + TỰ CHỐNG CHẾT SÓNG ───
   useEffect(() => {
     if (!isLive || !config.autoPilotEnabled) return;
@@ -657,6 +697,22 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
                 type="button"
                 className="studio-btn"
                 onClick={() => {
+                  const next = !mcVisionEnabled;
+                  setMcVisionEnabled(next);
+                  if (next && !hostStream) {
+                    void toggleHostCamera();
+                  }
+                }}
+                style={mcVisionEnabled ? { borderColor: '#10b981', background: 'rgba(16,185,129,0.2)' } : undefined}
+                title="Bật để MC AI nhìn thấy sản phẩm và mọi thứ trước Camera Host theo thời gian thực (1.5s/ảnh nhẹ, không gây giật)"
+              >
+                {mcVisionEnabled ? '👁️ MC nhìn Cam: BẬT' : '👁️ MC nhìn Cam: TẮT'}
+              </button>
+
+              <button
+                type="button"
+                className="studio-btn"
+                onClick={() => {
                   const next = (config.voiceReplyMode || 'instant') === 'instant' ? 'speaker_safe' : 'instant';
                   updateConfig({ voiceReplyMode: next });
                 }}
@@ -704,6 +760,7 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
           activeComment={activeComment}
           activeProduct={activeProduct}
           activeSegment={activeSegment}
+          mcVisionEnabled={mcVisionEnabled}
           simliConnected={simliConnected}
           simliStatus={simliStatus}
           hostStream={hostStream}

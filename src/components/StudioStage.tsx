@@ -43,6 +43,7 @@ interface StudioStageProps {
   activeComment: AudienceComment | null;
   activeProduct: ProductItem | null;
   activeSegment: MediaSegment | null;
+  mcVisionEnabled?: boolean;
   simliConnected: boolean;
   simliStatus: string;
   hostStream: MediaStream | null;
@@ -61,6 +62,7 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
   activeComment,
   activeProduct,
   activeSegment,
+  mcVisionEnabled,
   simliConnected,
   simliStatus,
   hostStream,
@@ -247,7 +249,10 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
                 gap: '5px',
               }}
             >
-              <Video size={13} color="#38bdf8" /> Host: Kim Tuyến
+              <Video size={13} color="#38bdf8" /> Host: {config.hostName || 'Kim Tuyến'}
+              {mcVisionEnabled && isLive && (
+                <span style={{ color: '#34d399', fontSize: '0.64rem' }}>• 👁️ MC đang nhìn</span>
+              )}
               {hostBgMode !== 'off' && hostCutoutState === 'loading' && (
                 <span style={{ color: '#fbbf24', fontSize: '0.64rem' }}>• Đang tách nền...</span>
               )}
@@ -516,13 +521,24 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
                 zIndex: 9,
               }}
             >
-              {activeProduct.imageUrl && (
-                <div style={{ position: 'relative', width: '100%', height: isVertical ? '110px' : '140px', background: '#fff' }}>
-                  <img
-                    src={activeProduct.imageUrl}
-                    alt={activeProduct.name}
-                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                  />
+              {(activeProduct.videoUrl || activeProduct.imageUrl) && (
+                <div style={{ position: 'relative', width: '100%', height: isVertical ? '120px' : '152px', background: '#020617' }}>
+                  {activeProduct.videoUrl ? (
+                    <video
+                      src={activeProduct.videoUrl}
+                      autoPlay
+                      loop
+                      muted
+                      playsInline
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                    />
+                  ) : (
+                    <img
+                      src={activeProduct.imageUrl}
+                      alt={activeProduct.name}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                    />
+                  )}
                   <span
                     style={{
                       position: 'absolute',
@@ -542,7 +558,7 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
               )}
               <div style={{ padding: '9px 11px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.64rem', fontWeight: 800, color: '#fdba74' }}>
-                  <ShoppingBag size={12} /> {!activeProduct.imageUrl ? `MÃ ${activeProduct.code || 'SP1'} • ` : ''}ĐANG CHÀO BÁN
+                  <ShoppingBag size={12} /> {!(activeProduct.videoUrl || activeProduct.imageUrl) ? `MÃ ${activeProduct.code || 'SP1'} • ` : ''}ĐANG CHÀO BÁN
                 </div>
                 <div style={{ fontWeight: 800, fontSize: '0.84rem', marginTop: '2px', lineHeight: 1.25 }}>{activeProduct.name}</div>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', marginTop: '3px' }}>

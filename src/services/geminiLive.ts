@@ -660,6 +660,19 @@ export class StudioGeminiLiveClient {
     }
   }
 
+  /** Gửi 1 khung hình Camera (JPEG base64 không kèm prefix data:) để MC AI nhìn thấy đồ vật trực tiếp */
+  public sendVideoFrame(base64Jpeg: string): boolean {
+    if (!this.session || !this.isConnected || !base64Jpeg) return false;
+    try {
+      this.session.sendRealtimeInput({
+        video: { data: base64Jpeg, mimeType: 'image/jpeg' },
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   public async disconnect(): Promise<void> {
     this.isDisconnecting = true;
     this.isConnected = false;

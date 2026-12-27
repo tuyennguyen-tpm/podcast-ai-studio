@@ -69,6 +69,7 @@ export const ControlDock: React.FC<ControlDockProps> = ({
   const [newProdStock, setNewProdStock] = useState('');
   const [newProdDesc, setNewProdDesc] = useState('');
   const [newProdImageUrl, setNewProdImageUrl] = useState('');
+  const [newProdVideoUrl, setNewProdVideoUrl] = useState('');
 
   const MAX_CUSTOM_BACKDROPS = 3;
   const customBackdrops = (
@@ -910,11 +911,44 @@ export const ControlDock: React.FC<ControlDockProps> = ({
                   </div>
                   {p.promo && <div style={{ fontSize: '0.7rem', color: '#6ee7b7' }}>🎁 {p.promo}</div>}
                   {p.stockNote && <div style={{ fontSize: '0.69rem', color: '#fde68a' }}>🔥 {p.stockNote}</div>}
+                  {p.videoUrl && (
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', background: 'rgba(124,58,237,0.16)', border: '1px solid rgba(167,139,250,0.4)', borderRadius: '7px', padding: '3px 7px', fontSize: '0.67rem', color: '#ddd6fe' }}>
+                      <span>🎬 Đã gắn clip cầm SP</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onChange({
+                            products: config.products.map((x) => (x.id === p.id ? { ...x, videoUrl: undefined } : x)),
+                          })
+                        }
+                        style={{ background: 'transparent', border: 'none', color: '#fca5a5', cursor: 'pointer', fontWeight: 800, fontSize: '0.7rem', padding: 0 }}
+                      >
+                        × Bỏ clip
+                      </button>
+                    </div>
+                  )}
                   <div style={{ fontSize: '0.72rem', color: '#cbd5e1', lineHeight: 1.35 }}>{p.description}</div>
-                  <div style={{ display: 'flex', gap: '6px' }}>
+                  <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
                     <button type="button" className="studio-btn primary" style={{ flex: 1, padding: '5px 9px', fontSize: '0.72rem' }} onClick={() => onSpotlightProduct({ ...p, code: prodCode })}>
-                      <Play size={12} /> Ghim &amp; MC chào bán ngay
+                      <Play size={12} /> Ghim &amp; chào bán
                     </button>
+                    <label className="studio-btn" style={{ padding: '5px 8px', fontSize: '0.69rem', cursor: 'pointer' }} title="Gắn video ngắn quay cảnh cầm sản phẩm (.mp4/.webm)">
+                      🎬 {p.videoUrl ? 'Đổi clip' : 'Clip SP'}
+                      <input
+                        type="file"
+                        accept="video/mp4,video/webm,video/quicktime"
+                        style={{ display: 'none' }}
+                        onChange={(e) => {
+                          const f = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!f) return;
+                          const url = URL.createObjectURL(f);
+                          onChange({
+                            products: config.products.map((x) => (x.id === p.id ? { ...x, videoUrl: url } : x)),
+                          });
+                        }}
+                      />
+                    </label>
                     {p.imageUrl && (
                       <label className="studio-btn" style={{ padding: '5px 8px', fontSize: '0.7rem', cursor: 'pointer' }}>
                         Đổi ảnh
@@ -977,6 +1011,27 @@ export const ControlDock: React.FC<ControlDockProps> = ({
                 <input className="studio-input" placeholder="VD: Còn 15 suất cuối" value={newProdStock} onChange={(e) => setNewProdStock(e.target.value)} />
               </div>
               <textarea className="studio-textarea" rows={2} placeholder="Mô tả chất liệu, công dụng, size/màu, cách chốt đơn..." value={newProdDesc} onChange={(e) => setNewProdDesc(e.target.value)} />
+              <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
+                <label className="studio-btn" style={{ flex: 1, fontSize: '0.71rem', padding: '5px 9px', cursor: 'pointer' }}>
+                  🎬 {newProdVideoUrl ? 'Đã chọn clip cầm SP (bấm để đổi)' : 'Tải clip ngắn cầm SP (.mp4) — tùy chọn'}
+                  <input
+                    type="file"
+                    accept="video/mp4,video/webm,video/quicktime"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!f) return;
+                      setNewProdVideoUrl(URL.createObjectURL(f));
+                    }}
+                  />
+                </label>
+                {newProdVideoUrl && (
+                  <button type="button" className="studio-btn" style={{ padding: '5px 8px', fontSize: '0.69rem' }} onClick={() => setNewProdVideoUrl('')}>
+                    Xóa
+                  </button>
+                )}
+              </div>
               <button
                 type="button"
                 className="studio-btn emerald"
@@ -996,6 +1051,7 @@ export const ControlDock: React.FC<ControlDockProps> = ({
                         stockNote: newProdStock.trim() || undefined,
                         description: newProdDesc.trim(),
                         imageUrl: newProdImageUrl || undefined,
+                        videoUrl: newProdVideoUrl || undefined,
                       },
                     ],
                   });
@@ -1007,6 +1063,7 @@ export const ControlDock: React.FC<ControlDockProps> = ({
                   setNewProdStock('');
                   setNewProdDesc('');
                   setNewProdImageUrl('');
+                  setNewProdVideoUrl('');
                 }}
               >
                 <Plus size={14} /> Thêm sản phẩm lên kệ live
