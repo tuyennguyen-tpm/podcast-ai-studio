@@ -10,6 +10,7 @@ interface StudioStageProps {
   isLive: boolean;
   isSpeaking: boolean;
   liveSubtitle: string;
+  hostSubtitle?: string;
   activeComment: AudienceComment | null;
   activeProduct: ProductItem | null;
   activeSegment: MediaSegment | null;
@@ -27,6 +28,7 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
   isLive,
   isSpeaking,
   liveSubtitle,
+  hostSubtitle,
   activeComment,
   activeProduct,
   activeSegment,
@@ -726,6 +728,32 @@ export const StudioStage: React.FC<StudioStageProps> = React.memo(({
           </div>
           <div style={{ fontSize: '0.84rem', fontWeight: 600, color: '#f8fafc', lineHeight: 1.35 }}>
             “{activeComment.text}”
+          </div>
+        </div>
+      )}
+
+      {/* Khung nổi câu nói trực tiếp của Host (để xác nhận MC nghe đúng từng từ) */}
+      {hostSubtitle && !activeComment && (
+        <div
+          style={{
+            position: 'absolute',
+            left: '16px',
+            right: isVertical ? '16px' : 'auto',
+            maxWidth: isVertical ? 'none' : '58%',
+            bottom: isVertical ? '126px' : '108px',
+            zIndex: 11,
+            background: 'rgba(15, 23, 42, 0.92)',
+            borderLeft: '4px solid #10b981',
+            borderRadius: '10px',
+            padding: '7px 12px',
+            boxShadow: '0 8px 22px rgba(0,0,0,0.42)',
+          }}
+        >
+          <div style={{ fontSize: '0.67rem', fontWeight: 800, color: '#6ee7b7', marginBottom: '2px' }}>
+            🎤 {config.hostName || 'Host'} đang nói:
+          </div>
+          <div style={{ fontSize: '0.82rem', fontWeight: 600, color: '#f8fafc', lineHeight: 1.32 }}>
+            “{hostSubtitle}”
           </div>
         </div>
       )}

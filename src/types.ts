@@ -70,6 +70,8 @@ export interface StudioConfig {
   autoPilotEnabled: boolean;
   autoFillerSeconds: number;
   maxReplySentences: number;
+  /** Chế độ phản hồi thoại: 'instant' = Siêu nhạy như ChatGPT Voice (tai nghe); 'speaker_safe' = Chống vọng loa ngoài */
+  voiceReplyMode?: 'instant' | 'speaker_safe';
   audienceRoom: string;
 
   // MC Profile & Engine

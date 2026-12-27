@@ -48,6 +48,7 @@ export const DEFAULT_STUDIO_CONFIG: StudioConfig = {
   autoPilotEnabled: true,
   autoFillerSeconds: 22,
   maxReplySentences: 3,
+  voiceReplyMode: 'instant',
   audienceRoom: 'main',
 
   mcName: 'MC Minh Anh AI',
@@ -117,6 +118,7 @@ export function loadStudioConfig(): StudioConfig {
       customBackdrops: loadedCustomList,
       customBackdropUrl: legacyCustom || loadedCustomList[0] || '',
       showMcPanel: parsed.showMcPanel !== false,
+      voiceReplyMode: parsed.voiceReplyMode === 'speaker_safe' ? 'speaker_safe' : 'instant',
       products: Array.isArray(parsed.products) ? parsed.products : DEFAULT_STUDIO_CONFIG.products,
       segments: Array.isArray(parsed.segments) ? parsed.segments : DEFAULT_STUDIO_CONFIG.segments,
     };

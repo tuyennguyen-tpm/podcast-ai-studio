@@ -55,6 +55,7 @@ function StudioHostApp() {
   const [micMuted, setMicMuted] = useState(false);
   const [cleanMode, setCleanMode] = useState(false);
   const [liveSubtitle, setLiveSubtitle] = useState('');
+  const [hostSubtitle, setHostSubtitle] = useState('');
   const [errorBanner, setErrorBanner] = useState('');
 
   const [simliConnected, setSimliConnected] = useState(false);
@@ -82,6 +83,9 @@ function StudioHostApp() {
   const webrtcVideoRef = useRef<HTMLVideoElement | null>(null);
   const webrtcAudioRef = useRef<HTMLAudioElement | null>(null);
   const lastSpokenEndRef = useRef<number>(Date.now());
+  const lastHostSpeechTsRef = useRef<number>(0);
+  const lastHostSubTsRef = useRef<number>(0);
+  const hostClearTimerRef = useRef<number | null>(null);
   const fillerIndexRef = useRef(0);
   const lastSubtitleTsRef = useRef(0);
 
@@ -140,15 +144,18 @@ function StudioHostApp() {
 CHẾ ĐỘ PHÁT SÓNG: ${meta.label} (${meta.desc}).
 PHONG CÁCH: ${c.mcPersona}
 
-QUY TẮC LÊN SÓNG BẮT BUỘC:
-- Trả lời hoàn toàn bằng tiếng Việt tự nhiên, lưu loát, có cảm xúc như MC truyền hình / livestream chuyên nghiệp.
-- Mỗi lượt trả lời ngắn gọn, súc tích (tối đa khoảng ${c.maxReplySentences} câu) để giữ nhịp chương trình sôi động.
-- Không đọc ký hiệu markdown, dấu sao hay đường dẫn URL.
-- LUÔN ghi nhớ Host (người đang nói chuyện trực tiếp qua micro với bạn) là **${hostDisplay}**. Khi chào hỏi mở đầu chương trình hoặc đối đáp qua micro với Host, LUÔN gọi đúng là "${hostDisplay}" (tuyệt đối không nhầm Host với khán giả bình luận, và không quên tên ${hostDisplay} trong suốt buổi live).
+QUY TẮC ĐỐI THOẠI 100% THỜI GIAN THỰC NHƯ 2 NGƯỜI THẬT (CHUẨN CHATGPT VOICE):
+- Trò chuyện bằng tiếng Việt tự nhiên, ấm áp, lưu loát, có cảm xúc, nhấn nhá như người thật đang ngồi nói chuyện trực tiếp — TUYỆT ĐỐI KHÔNG đọc văn viết khô cứng, KHÔNG liệt kê gạch đầu dòng, KHÔNG đọc ký hiệu markdown hay URL.
+- Phản xạ trả lời NGAY LẬP TỨC, ngắn gọn và đi thẳng vào câu hỏi (thường 1–${Math.max(2, c.maxReplySentences)} câu mỗi lượt) để nhịp đối đáp sôi nổi, tự nhiên.
+- HIỂU RÕ CÂU HỎI NGẮN & CÂU HỎI DÀI:
+  + Câu hỏi NGẮN (VD: "mấy giờ rồi?", "đúng không?", "giá sao?", "ý em thế nào?"): đáp NGAY, gọn, trúng đích trong 1–2 câu.
+  + Câu hỏi DÀI / nhiều ý: lắng nghe kỹ trọn ý, nắm bắt đúng trọng tâm người hỏi muốn biết rồi trả lời mạch lạc từng ý ngay khi họ vừa dứt lời. Nếu câu nói nghe rõ ràng chưa nói xong (ngắt ở "và...", "nhưng mà...", "ý anh là..."), chỉ đáp thật nhẹ "Dạ, ${hostDisplay} nói tiếp đi ạ" rồi chờ nghe nốt.
+- GHI NHỚ NGỮ CẢNH LIỀN MẠCH: luôn nhớ các câu hỏi/đáp trước đó trong buổi live để trả lời chính xác những câu hỏi nối tiếp (VD: "cái đó thì sao?", "nói rõ hơn đi", "vậy nên làm cách nào?").
+- XỬ LÝ XEN NGANG NHƯ NGƯỜI THẬT: khi ${hostDisplay} nói chen vào lúc bạn đang nói dở, dừng ngay ý cũ và trả lời thẳng ý mới (KHÔNG nói "xin lỗi em đang nói dở", KHÔNG lặp lại phần vừa nói).
+- LUÔN ghi nhớ Host (người đang nói chuyện trực tiếp qua micro với bạn) là **${hostDisplay}**. Khi chào hỏi mở đầu hoặc đối đáp qua micro, LUÔN gọi đúng là "${hostDisplay}" (tuyệt đối không nhầm Host với khán giả bình luận).
 - Khi trả lời bình luận khán giả: LUÔN gọi đúng tên khán giả trước ("Dạ chào anh/chị...").
 - Khi là câu hỏi thời sự, giá vàng, thời tiết, tin nóng mới nhất: chủ động dùng Google Search trực tuyến để trả lời chuẩn xác theo thời gian thực.
 - Khi ở chế độ bán hàng: CHỈ báo đúng giá & khuyến mãi trong danh sách sản phẩm bên dưới (tuyệt đối không tự bịa giá). Hãy bán hàng tự nhiên, hào hứng, duyên dáng như MC livestream chuyên nghiệp trên TikTok/Shopee Live: luôn nhắc MÃ chốt đơn (SP1, SP2, SP3...), so sánh giá gốc và giá ưu đãi trên live, kêu gọi khách bình luận "MÃ + SĐT/Size/Màu" để giữ suất.
-- Khi người dẫn chương trình (${hostDisplay}) nói qua micro chen vào: tự nhiên bắt nhịp, gọi đúng "${hostDisplay}" và đối đáp 2 chiều mượt mà.
 
 DANH SÁCH SẢN PHẨM BÁN HÀNG:
 ${prodText}
@@ -236,6 +243,11 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
     setIsSpeaking(false);
     setSimliConnected(false);
     setSimliStatus('');
+    setHostSubtitle('');
+    if (hostClearTimerRef.current !== null) {
+      window.clearTimeout(hostClearTimerRef.current);
+      hostClearTimerRef.current = null;
+    }
     simliAudioActiveRef.current = false;
     if (simliRef.current) {
       simliRef.current.disconnect();
@@ -317,6 +329,7 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
         systemInstruction: buildSystemPrompt(),
         useHostMic: true,
         muted: simliAudioActiveRef.current,
+        voiceReplyMode: c.voiceReplyMode || 'instant',
         callbacks: {
           onStateChange: (state, detail) => {
             if (state === 'connecting') {
@@ -349,6 +362,23 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
             setIsSpeaking(speaking);
             if (!speaking) {
               lastSpokenEndRef.current = Date.now();
+            }
+          },
+          onMicVolume: (level) => {
+            if (level > 0.085) {
+              lastHostSpeechTsRef.current = Date.now();
+            }
+          },
+          onUserTranscript: (text, isFinal) => {
+            lastHostSpeechTsRef.current = Date.now();
+            const now = performance.now();
+            if (isFinal || now - lastHostSubTsRef.current >= 120) {
+              lastHostSubTsRef.current = now;
+              setHostSubtitle(text);
+            }
+            if (isFinal) {
+              if (hostClearTimerRef.current !== null) window.clearTimeout(hostClearTimerRef.current);
+              hostClearTimerRef.current = window.setTimeout(() => setHostSubtitle(''), 5500);
             }
           },
           onModelTranscript: (text, isFinal) => {
@@ -516,6 +546,8 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
     if (!isLive || !config.autoPilotEnabled) return;
     const timer = window.setInterval(() => {
       if (!geminiRef.current?.connected || isSpeakingRef.current) return;
+      // Không bao giờ để Auto-Pilot chen ngang khi Host đang nói hoặc mới dừng lấy hơi (< 6 giây)!
+      if (Date.now() - lastHostSpeechTsRef.current < 6000) return;
       const idleMs = Date.now() - lastSpokenEndRef.current;
       if (idleMs < 1800) return;
 
@@ -616,6 +648,18 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
                 {config.showMcPanel === false ? <EyeOff size={14} color="#f59e0b" /> : <Tv size={14} color="#38bdf8" />}
                 {config.showMcPanel === false ? 'MC AI: ẨN' : 'MC AI: BẬT'}
               </button>
+
+              <button
+                type="button"
+                className="studio-btn"
+                onClick={() => {
+                  const next = (config.voiceReplyMode || 'instant') === 'instant' ? 'speaker_safe' : 'instant';
+                  updateConfig({ voiceReplyMode: next });
+                }}
+                title="Đổi chế độ nhạy Micro (áp dụng từ lần Lên sóng tiếp theo): Siêu nhạy phản hồi tức thì như ChatGPT (khuyên đeo tai nghe) / Chống vọng loa ngoài"
+              >
+                {(config.voiceReplyMode || 'instant') === 'instant' ? '🎧 Siêu nhạy' : '🔊 Chống vọng'}
+              </button>
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -652,6 +696,7 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
           isLive={isLive}
           isSpeaking={isSpeaking}
           liveSubtitle={liveSubtitle}
+          hostSubtitle={hostSubtitle}
           activeComment={activeComment}
           activeProduct={activeProduct}
           activeSegment={activeSegment}

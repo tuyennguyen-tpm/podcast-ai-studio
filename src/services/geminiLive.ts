@@ -29,6 +29,8 @@ export interface GeminiLiveOptions {
   systemInstruction: string;
   useHostMic: boolean;
   muted?: boolean;
+  /** 'instant' = phản hồi tức thì như ChatGPT Voice (dùng tai nghe); 'speaker_safe' = giảm bắt nhầm tiếng loa */
+  voiceReplyMode?: 'instant' | 'speaker_safe';
   callbacks?: GeminiLiveCallbacks;
 }
 
@@ -283,16 +285,21 @@ export class StudioGeminiLiveClient {
       };
 
       if (tier === 'full' || tier === 'basic') {
+        const instant = (options.voiceReplyMode || 'instant') === 'instant';
         liveConfig.inputAudioTranscription = {};
         liveConfig.tools = [{ googleSearch: {} }];
         liveConfig.thinkingConfig = { thinkingBudget: 0 };
         liveConfig.realtimeInputConfig = {
           activityHandling: ActivityHandling.START_OF_ACTIVITY_INTERRUPTS,
           automaticActivityDetection: {
-            startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_LOW,
-            endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_LOW,
-            prefixPaddingMs: 250,
-            silenceDurationMs: 750,
+            startOfSpeechSensitivity: instant
+              ? StartSensitivity.START_SENSITIVITY_HIGH
+              : StartSensitivity.START_SENSITIVITY_LOW,
+            endOfSpeechSensitivity: instant
+              ? EndSensitivity.END_SENSITIVITY_HIGH
+              : EndSensitivity.END_SENSITIVITY_LOW,
+            prefixPaddingMs: instant ? 160 : 240,
+            silenceDurationMs: instant ? 500 : 700,
           },
         };
       }
@@ -377,7 +384,7 @@ export class StudioGeminiLiveClient {
       for (let i = 0; i < data.length; i++) sum += data[i] * data[i];
       const level = Math.min(1, Math.sqrt(sum / Math.max(1, data.length)) * 6);
       const now = performance.now();
-      if (now - this.lastMicEmitTs > 110) {
+      if (now - this.lastMicEmitTs > 85) {
         this.lastMicEmitTs = now;
         this.callbacks.onMicVolume?.(level);
       }
@@ -397,7 +404,7 @@ export class StudioGeminiLiveClient {
       try {
         const code = `
           class CapturePcm extends AudioWorkletProcessor {
-            constructor() { super(); this.buf = new Float32Array(2048); this.off = 0; }
+            constructor() { super(); this.buf = new Float32Array(1024); this.off = 0; }
             process(inputs) {
               const ch = inputs[0]?.[0];
               if (!ch) return true;
@@ -431,7 +438,7 @@ export class StudioGeminiLiveClient {
     }
 
     if (!workletOk) {
-      this.scriptNode = this.captureCtx.createScriptProcessor(4096, 1, 1);
+      this.scriptNode = this.captureCtx.createScriptProcessor(2048, 1, 1);
       this.scriptNode.onaudioprocess = (ev) => process(new Float32Array(ev.inputBuffer.getChannelData(0)));
       const g = this.captureCtx.createGain();
       g.gain.value = 0;
@@ -520,7 +527,7 @@ export class StudioGeminiLiveClient {
       window.clearTimeout(this.speakingEndTimer);
       this.speakingEndTimer = null;
     }
-    const leadIn = this.isSpeaking ? 0.1 : 0.14;
+    const leadIn = this.isSpeaking ? 0.08 : 0.11;
     const startTime = this.nextPlayTime > now + 0.008 ? this.nextPlayTime : now + leadIn;
     this.nextPlayTime = startTime + buf.duration;
     this.activeSources.add(src);
