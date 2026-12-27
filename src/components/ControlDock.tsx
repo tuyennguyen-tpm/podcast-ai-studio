@@ -44,7 +44,7 @@ const MODE_DEFAULT_BACKDROP: Record<ShowMode, StudioConfig['backdropId']> = {
   sales: 'tv_showroom_vip_hd',
 };
 
-export const ControlDock: React.FC<ControlDockProps> = ({
+export const ControlDock: React.FC<ControlDockProps> = React.memo(({
   config,
   serverStatus,
   onChange,
@@ -1220,4 +1220,4 @@ export const ControlDock: React.FC<ControlDockProps> = ({
       </div>
     </aside>
   );
-};
+});

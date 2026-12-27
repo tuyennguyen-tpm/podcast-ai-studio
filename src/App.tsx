@@ -241,6 +241,30 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
     }
   }, []);
 
+  const handleSkipComment = useCallback((id: string) => {
+    setComments((prev) => prev.map((x) => (x.id === id ? { ...x, skipped: true } : x)));
+  }, []);
+
+  const handleClearComments = useCallback(() => {
+    seenIdsRef.current.clear();
+    setComments([]);
+    setActiveComment(null);
+  }, []);
+
+  const handleAddManualComment = useCallback(
+    (author: string, text: string) =>
+      ingestComments([
+        {
+          id: `manual_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          author,
+          text,
+          platform: 'web',
+          timestamp: Date.now(),
+        },
+      ]),
+    [ingestComments]
+  );
+
   // Nút DUY NHẤT: BẮT ĐẦU LÊN SÓNG / DỪNG PHÁT SÓNG
   const stopBroadcast = useCallback(async () => {
     setIsLive(false);
@@ -379,7 +403,7 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
           onUserTranscript: (text, isFinal) => {
             lastHostSpeechTsRef.current = Date.now();
             const now = performance.now();
-            if (isFinal || now - lastHostSubTsRef.current >= 120) {
+            if (isFinal || now - lastHostSubTsRef.current >= 220) {
               lastHostSubTsRef.current = now;
               setHostSubtitle(text);
             }
@@ -390,7 +414,7 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
           },
           onModelTranscript: (text, isFinal) => {
             const now = performance.now();
-            if (isFinal || now - lastSubtitleTsRef.current >= 140) {
+            if (isFinal || now - lastSubtitleTsRef.current >= 240) {
               lastSubtitleTsRef.current = now;
               setLiveSubtitle(text);
             }
@@ -815,23 +839,9 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
           onChange={updateConfig}
           comments={comments}
           onCueComment={cueComment}
-          onSkipComment={(id) => setComments((prev) => prev.map((x) => (x.id === id ? { ...x, skipped: true } : x)))}
-          onClearComments={() => {
-            seenIdsRef.current.clear();
-            setComments([]);
-            setActiveComment(null);
-          }}
-          onAddManualComment={(author, text) =>
-            ingestComments([
-              {
-                id: `manual_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-                author,
-                text,
-                platform: 'web',
-                timestamp: Date.now(),
-              },
-            ])
-          }
+          onSkipComment={handleSkipComment}
+          onClearComments={handleClearComments}
+          onAddManualComment={handleAddManualComment}
           onPlaySegment={playSegment}
           onSpotlightProduct={spotlightProduct}
           feedStatuses={feedStatuses}

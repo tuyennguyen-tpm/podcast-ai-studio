@@ -49,7 +49,6 @@ export class StudioSimliClient {
   private readonly chunkSizeBytes = 6000;
   private pcmBuffer: Uint8Array<ArrayBuffer> = new Uint8Array(new ArrayBuffer(0));
   private flushTimer: number | null = null;
-  private isFirstBurst = true;
 
   public async connect(opts: SimliConnectOptions): Promise<boolean> {
     this.disconnect();
@@ -230,7 +229,6 @@ export class StudioSimliClient {
     while (merged.byteLength - off >= this.chunkSizeBytes) {
       try {
         this.ws.send(merged.slice(off, off + this.chunkSizeBytes));
-        this.isFirstBurst = false;
       } catch {
         break;
       }
@@ -238,14 +236,13 @@ export class StudioSimliClient {
     }
     this.pcmBuffer = merged.slice(off);
 
-    // Gói đầu của câu xả sớm (110ms) để MC nhép môi phản hồi tức thì;
-    // các gói sau chờ 190ms (vừa khít 1 gói 6000 byte = 187.5ms) để không bị giật/lẻ gói.
-    const waitMs = this.isFirstBurst ? 110 : 190;
+    // Chờ 260ms (> 187.5ms của gói chuẩn 6000 byte) để không bao giờ cắt lẻ gói gây giật tiếng trên Simli.
+    // Đuôi câu sẽ được xả tức thì qua flushBuffer() khi Gemini gửi turnComplete.
     if (this.flushTimer !== null) window.clearTimeout(this.flushTimer);
     this.flushTimer = window.setTimeout(() => {
       this.flushTimer = null;
       this.flush();
-    }, waitMs);
+    }, 260);
   }
 
   public flushBuffer(): void {
@@ -254,7 +251,6 @@ export class StudioSimliClient {
       this.flushTimer = null;
     }
     this.flush();
-    this.isFirstBurst = true;
   }
 
   private flush(): void {
@@ -266,13 +262,11 @@ export class StudioSimliClient {
     if (len <= 0) return;
     const part = this.pcmBuffer.slice(0, len);
     this.pcmBuffer = this.pcmBuffer.slice(len);
-    this.isFirstBurst = false;
     try { this.ws.send(part); } catch {}
   }
 
   public clearBuffer(): void {
     this.pcmBuffer = new Uint8Array(new ArrayBuffer(0));
-    this.isFirstBurst = true;
     if (this.flushTimer !== null) {
       window.clearTimeout(this.flushTimer);
       this.flushTimer = null;

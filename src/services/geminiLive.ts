@@ -352,8 +352,8 @@ export class StudioGeminiLiveClient {
             endOfSpeechSensitivity: instant
               ? EndSensitivity.END_SENSITIVITY_HIGH
               : EndSensitivity.END_SENSITIVITY_LOW,
-            prefixPaddingMs: instant ? 140 : 220,
-            silenceDurationMs: instant ? 420 : 650,
+            prefixPaddingMs: instant ? 180 : 240,
+            silenceDurationMs: instant ? 520 : 720,
           },
         };
       }
@@ -476,7 +476,7 @@ export class StudioGeminiLiveClient {
       try {
         const code = `
           class CapturePcm extends AudioWorkletProcessor {
-            constructor() { super(); this.buf = new Float32Array(1024); this.off = 0; }
+            constructor() { super(); this.buf = new Float32Array(2048); this.off = 0; }
             process(inputs) {
               const ch = inputs[0]?.[0];
               if (!ch) return true;
@@ -510,7 +510,7 @@ export class StudioGeminiLiveClient {
     }
 
     if (!workletOk) {
-      this.scriptNode = this.captureCtx.createScriptProcessor(2048, 1, 1);
+      this.scriptNode = this.captureCtx.createScriptProcessor(4096, 1, 1);
       this.scriptNode.onaudioprocess = (ev) => process(new Float32Array(ev.inputBuffer.getChannelData(0)));
       const g = this.captureCtx.createGain();
       g.gain.value = 0;
@@ -615,8 +615,10 @@ export class StudioGeminiLiveClient {
       window.clearTimeout(this.speakingEndTimer);
       this.speakingEndTimer = null;
     }
-    const leadIn = this.isSpeaking ? 0.06 : 0.08;
-    const startTime = this.nextPlayTime > now + 0.006 ? this.nextPlayTime : now + leadIn;
+    // Bộ đệm chống giật (Jitter Buffer) chuẩn truyền hình qua Internet Việt Nam ↔ Quốc tế:
+    // 180ms đầu câu + 120ms phục hồi giữa câu để triệt tiêu hẳn tiếng nấc / giật cục
+    const leadIn = this.isSpeaking ? 0.12 : 0.18;
+    const startTime = this.nextPlayTime > now + 0.01 ? this.nextPlayTime : now + leadIn;
     this.nextPlayTime = startTime + buf.duration;
     this.activeSources.add(src);
 
