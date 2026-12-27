@@ -31,6 +31,8 @@ export interface GeminiLiveOptions {
   muted?: boolean;
   /** 'instant' = phản hồi tức thì như ChatGPT Voice (dùng tai nghe); 'speaker_safe' = giảm bắt nhầm tiếng loa */
   voiceReplyMode?: 'instant' | 'speaker_safe';
+  /** Bật Google Search (chỉ nên bật ở chế độ Thời sự/Phóng sự; tắt ở Podcast/Bán hàng để phản hồi nhanh gấp 3-5 lần!) */
+  enableGoogleSearch?: boolean;
   callbacks?: GeminiLiveCallbacks;
 }
 
@@ -152,6 +154,7 @@ export class StudioGeminiLiveClient {
   private playbackAnalyser: AnalyserNode | null = null;
   private activeSources = new Set<AudioBufferSourceNode>();
   private nextPlayTime = 0;
+  private mutedEndTimeMs = 0;
   private speakingEndTimer: number | null = null;
   private lastMicEmitTs = 0;
 
@@ -178,9 +181,16 @@ export class StudioGeminiLiveClient {
   }
 
   public setMuted(muted: boolean): void {
+    const wasMuted = this.isMuted;
     this.isMuted = muted;
     if (this.playbackGain && this.playbackCtx) {
       this.playbackGain.gain.setValueAtTime(muted ? 0 : 1, this.playbackCtx.currentTime);
+    }
+    if (wasMuted && !muted) {
+      this.nextPlayTime = 0;
+    }
+    if (!wasMuted && muted) {
+      this.mutedEndTimeMs = 0;
     }
   }
 
@@ -329,7 +339,9 @@ export class StudioGeminiLiveClient {
       if (tier === 'full' || tier === 'basic') {
         const instant = (options.voiceReplyMode || 'instant') === 'instant';
         liveConfig.inputAudioTranscription = {};
-        liveConfig.tools = [{ googleSearch: {} }];
+        if (options.enableGoogleSearch) {
+          liveConfig.tools = [{ googleSearch: {} }];
+        }
         liveConfig.thinkingConfig = { thinkingBudget: 0 };
         liveConfig.realtimeInputConfig = {
           activityHandling: ActivityHandling.START_OF_ACTIVITY_INTERRUPTS,
@@ -340,29 +352,31 @@ export class StudioGeminiLiveClient {
             endOfSpeechSensitivity: instant
               ? EndSensitivity.END_SENSITIVITY_HIGH
               : EndSensitivity.END_SENSITIVITY_LOW,
-            prefixPaddingMs: instant ? 160 : 240,
-            silenceDurationMs: instant ? 500 : 700,
+            prefixPaddingMs: instant ? 140 : 220,
+            silenceDurationMs: instant ? 420 : 650,
           },
         };
       }
 
       if (tier === 'full') {
-        liveConfig.tools = [
-          { googleSearch: {} },
-          {
-            functionDeclarations: [
-              {
-                name: 'get_current_vietnam_time',
-                description:
-                  'Lấy ngày giờ hiện tại CHÍNH XÁC theo thời gian thực tại Việt Nam (múi giờ Asia/Ho_Chi_Minh, GMT+7). Luôn gọi công cụ này khi người dùng hoặc khán giả hỏi mấy giờ rồi, hôm nay thứ mấy, ngày bao nhiêu, buổi nào.',
-                parameters: {
-                  type: 'OBJECT',
-                  properties: {},
-                },
+        const toolsList: any[] = [];
+        if (options.enableGoogleSearch) {
+          toolsList.push({ googleSearch: {} });
+        }
+        toolsList.push({
+          functionDeclarations: [
+            {
+              name: 'get_current_vietnam_time',
+              description:
+                'Lấy ngày giờ hiện tại CHÍNH XÁC theo thời gian thực tại Việt Nam (múi giờ Asia/Ho_Chi_Minh, GMT+7). Chỉ gọi khi người dùng hỏi mấy giờ, thứ mấy, ngày bao nhiêu.',
+              parameters: {
+                type: 'OBJECT',
+                properties: {},
               },
-            ],
-          },
-        ];
+            },
+          ],
+        });
+        liveConfig.tools = toolsList;
         liveConfig.contextWindowCompression = { slidingWindow: {} };
         liveConfig.sessionResumption = this.resumptionHandle ? { handle: this.resumptionHandle } : {};
       }
@@ -573,8 +587,8 @@ export class StudioGeminiLiveClient {
     if (this.isMuted) {
       const durMs = Math.max(40, (float32.length / sampleRate) * 1000);
       const nowMs = performance.now();
-      const end = Math.max(nowMs, this.nextPlayTime * 1000) + durMs;
-      this.nextPlayTime = end / 1000;
+      const end = Math.max(nowMs, this.mutedEndTimeMs) + durMs;
+      this.mutedEndTimeMs = end;
       if (!this.isSpeaking) {
         this.isSpeaking = true;
         this.callbacks.onSpeakingChange?.(true);
@@ -586,7 +600,7 @@ export class StudioGeminiLiveClient {
           this.isSpeaking = false;
           this.callbacks.onSpeakingChange?.(false);
         }
-      }, Math.max(240, end - nowMs + 300));
+      }, Math.max(220, end - nowMs + 260));
       return;
     }
 
@@ -601,8 +615,8 @@ export class StudioGeminiLiveClient {
       window.clearTimeout(this.speakingEndTimer);
       this.speakingEndTimer = null;
     }
-    const leadIn = this.isSpeaking ? 0.08 : 0.11;
-    const startTime = this.nextPlayTime > now + 0.008 ? this.nextPlayTime : now + leadIn;
+    const leadIn = this.isSpeaking ? 0.06 : 0.08;
+    const startTime = this.nextPlayTime > now + 0.006 ? this.nextPlayTime : now + leadIn;
     this.nextPlayTime = startTime + buf.duration;
     this.activeSources.add(src);
 
@@ -637,6 +651,7 @@ export class StudioGeminiLiveClient {
     }
     this.activeSources.clear();
     this.nextPlayTime = 0;
+    this.mutedEndTimeMs = 0;
     if (this.isSpeaking) {
       this.isSpeaking = false;
       this.callbacks.onSpeakingChange?.(false);

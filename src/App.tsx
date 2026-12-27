@@ -335,6 +335,7 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
         useHostMic: true,
         muted: simliAudioActiveRef.current,
         voiceReplyMode: c.voiceReplyMode || 'instant',
+        enableGoogleSearch: c.mode === 'news' || c.mode === 'reportage',
         callbacks: {
           onStateChange: (state, detail) => {
             if (state === 'connecting') {
