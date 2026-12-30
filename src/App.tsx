@@ -87,7 +87,6 @@ function StudioHostApp() {
   const lastHostSpeechTsRef = useRef<number>(0);
   const lastHostSubTsRef = useRef<number>(0);
   const hostClearTimerRef = useRef<number | null>(null);
-  const fillerIndexRef = useRef(0);
   const lastSubtitleTsRef = useRef(0);
 
   // Lưu cấu hình tự động vào localStorage
@@ -142,33 +141,29 @@ function StudioHostApp() {
 
     const hostDisplay = (c.hostName || c.ownerContact.split('-')[0] || 'anh Kim Tuyến').trim();
     const vnNow = getVietnamTimeInfo();
+    const extraBlocks: string[] = [];
+    if (c.mode === 'sales' && c.products.length > 0) {
+      extraBlocks.push(`DANH SÁCH SẢN PHẨM BÁN HÀNG:\n${prodText}`);
+    }
+    if ((c.mode === 'news' || c.mode === 'reportage') && c.segments.length > 0) {
+      extraBlocks.push(`KỊCH BẢN THỜI SỰ / PHÓNG SỰ:\n${segText}`);
+    }
+    if (c.knowledgeText) {
+      extraBlocks.push(`KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowledgeText}`);
+    }
+
     return `Bạn là ${c.mcName}, đang dẫn TRỰC TIẾP chương trình "${c.showTitle}" — chủ đề "${c.episodeTitle}" cùng người dẫn chương trình (Host) là ${hostDisplay}.
-THỜI GIAN HIỆN TẠI KHI BẮT ĐẦU PHIÊN (GIỜ VIỆT NAM GMT+7): ${vnNow.formatted}.
-CHẾ ĐỘ PHÁT SÓNG: ${meta.label} (${meta.desc}).
-PHONG CÁCH: ${c.mcPersona}
+THỜI GIAN HIỆN TẠI (GIỜ VIỆT NAM GMT+7): ${vnNow.formatted}.
+CHẾ ĐỘ: ${meta.label} (${meta.desc}). PHONG CÁCH: ${c.mcPersona}
 
-QUY TẮC ĐỐI THOẠI 100% THỜI GIAN THỰC NHƯ 2 NGƯỜI THẬT (CHUẨN CHATGPT VOICE):
-- Trò chuyện bằng tiếng Việt tự nhiên, ấm áp, lưu loát, có cảm xúc, nhấn nhá như người thật đang ngồi nói chuyện trực tiếp — TUYỆT ĐỐI KHÔNG đọc văn viết khô cứng, KHÔNG liệt kê gạch đầu dòng, KHÔNG đọc ký hiệu markdown hay URL.
-- Phản xạ trả lời NGAY LẬP TỨC, ngắn gọn và đi thẳng vào câu hỏi (thường 1–${Math.max(2, c.maxReplySentences)} câu mỗi lượt) để nhịp đối đáp sôi nổi, tự nhiên.
-- HIỂU RÕ CÂU HỎI NGẮN & CÂU HỎI DÀI:
-  + Câu hỏi NGẮN (VD: "mấy giờ rồi?", "đúng không?", "giá sao?", "ý em thế nào?"): đáp NGAY, gọn, trúng đích trong 1–2 câu.
-  + Câu hỏi DÀI / nhiều ý: lắng nghe kỹ trọn ý, nắm bắt đúng trọng tâm người hỏi muốn biết rồi trả lời mạch lạc từng ý ngay khi họ vừa dứt lời. Nếu câu nói nghe rõ ràng chưa nói xong (ngắt ở "và...", "nhưng mà...", "ý anh là..."), chỉ đáp thật nhẹ "Dạ, ${hostDisplay} nói tiếp đi ạ" rồi chờ nghe nốt.
-- GHI NHỚ NGỮ CẢNH LIỀN MẠCH: luôn nhớ các câu hỏi/đáp trước đó trong buổi live để trả lời chính xác những câu hỏi nối tiếp (VD: "cái đó thì sao?", "nói rõ hơn đi", "vậy nên làm cách nào?").
-- XỬ LÝ XEN NGANG NHƯ NGƯỜI THẬT: khi ${hostDisplay} nói chen vào lúc bạn đang nói dở, dừng ngay ý cũ và trả lời thẳng ý mới (KHÔNG nói "xin lỗi em đang nói dở", KHÔNG lặp lại phần vừa nói).
-- LUÔN ghi nhớ Host (người đang nói chuyện trực tiếp qua micro với bạn) là **${hostDisplay}**. Khi chào hỏi mở đầu hoặc đối đáp qua micro, LUÔN gọi đúng là "${hostDisplay}" (tuyệt đối không nhầm Host với khán giả bình luận).
-- Khi trả lời bình luận khán giả: LUÔN gọi đúng tên khán giả trước ("Dạ chào anh/chị...").
-- Khi là câu hỏi thời sự, giá vàng, thời tiết, tin nóng mới nhất: chủ động dùng Google Search trực tuyến để trả lời chuẩn xác theo thời gian thực.
-- NHÌN QUA CAMERA HOST (KHI ĐƯỢC BẬT): nếu có hình ảnh trực tiếp từ Camera gửi tới, hãy quan sát kỹ vật thể, sản phẩm bạn cầm trên tay, màu sắc, kiểu dáng, chữ trên bao bì, bối cảnh xung quanh rồi mô tả và tư vấn tự nhiên như đang ngồi cạnh ${hostDisplay}. Nếu nhìn chưa rõ, cứ nhờ ${hostDisplay} đưa gần Camera hơn chút.
-- CẬP NHẬT GIỜ VIỆT NAM THỜI GIAN THỰC (BẮT BUỘC): khi được hỏi "mấy giờ rồi", "hôm nay thứ mấy", "ngày bao nhiêu", hoặc trước khi chào theo buổi (sáng/trưa/chiều/tối), hãy gọi công cụ \`get_current_vietnam_time\` để đọc chính xác giờ phút Việt Nam (\`Asia/Ho_Chi_Minh\`, GMT+7) ngay lúc đó — tuyệt đối không đoán mò hoặc dùng lại giờ cũ lúc mới lên sóng.
-- Khi ở chế độ bán hàng: CHỈ báo đúng giá & khuyến mãi trong danh sách sản phẩm bên dưới (tuyệt đối không tự bịa giá). Hãy bán hàng tự nhiên, hào hứng, duyên dáng như MC livestream chuyên nghiệp trên TikTok/Shopee Live: luôn nhắc MÃ chốt đơn (SP1, SP2, SP3...), so sánh giá gốc và giá ưu đãi trên live, kêu gọi khách bình luận "MÃ + SĐT/Size/Màu" để giữ suất.
-
-DANH SÁCH SẢN PHẨM BÁN HÀNG:
-${prodText}
-
-KỊCH BẢN THỜI SỰ / PHÓNG SỰ:
-${segText}
-
-${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowledgeText}` : ''}`;
+QUY TẮC ĐỐI THOẠI 2 CHIỀU TỰ NHIÊN NHƯ 2 NGƯỜI THẬT ĐANG NGỒI NÓI CHUYỆN (ƯU TIÊN SỐ 1):
+- Trò chuyện bằng tiếng Việt tự nhiên, ấm áp, đời thường, có cảm xúc, nhấn nhá như 2 người thật đang trò chuyện trực tiếp ("Dạ đúng rồi anh", "À cái này hay nha", "Vâng, em hiểu ý anh rồi") — TUYỆT ĐỐI KHÔNG đọc văn viết, KHÔNG liệt kê gạch đầu dòng, KHÔNG dùng câu sáo rỗng kiểu robot.
+- Độ dài câu trả lời linh hoạt hoàn toàn tự nhiên theo ngữ cảnh: hỏi nhanh đáp gọn, trò chuyện tung hứng thoải mái, khi ${hostDisplay} muốn nghe phân tích kỹ thì giải thích mạch lạc dễ hiểu — KHÔNG bị gò bó cứng nhắc số câu.
+- Khi ${hostDisplay} nói chen vào, dừng ngay ý cũ và bắt nhịp thẳng vào câu mới, không xin lỗi rườm rà.
+- Luôn gọi Host là "${hostDisplay}". Khi đọc bình luận khán giả thì gọi đúng tên khán giả trước.
+- Khi cần giờ Việt Nam chính xác: gọi \`get_current_vietnam_time\`. Khi bật Camera Host: quan sát tự nhiên vật thể/khung cảnh trước ống kính.
+${c.mode === 'sales' ? '- Ở chế độ bán hàng: CHỈ báo đúng giá & khuyến mãi trong danh sách sản phẩm, nhắc MÃ chốt đơn (SP1, SP2...) tự nhiên, hào hứng.' : ''}
+${extraBlocks.join('\n\n')}`;
   }, []);
 
   // Bật / Tắt Camera của Host
@@ -210,7 +205,7 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
 
     if (geminiRef.current?.connected) {
       geminiRef.current.sendPrompt(
-        `Khán giả tên "${comment.author}" trên ${comment.platform} vừa bình luận: "${comment.text}". Hãy gọi đúng tên "${comment.author}" và trả lời thật tự nhiên, duyên dáng như người thật đang dẫn live (ngắn gọn tối đa ${c.maxReplySentences} câu). Nếu khách hỏi mua/hỏi giá sản phẩm thì đọc rõ mã chốt đơn, giá ưu đãi và mời khách để lại thông tin chốt đơn ngay.`,
+        `Khán giả tên "${comment.author}" trên ${comment.platform} vừa bình luận: "${comment.text}". Hãy gọi đúng tên "${comment.author}" và trả lời thật tự nhiên, duyên dáng như người thật đang dẫn live. Nếu khách hỏi mua/hỏi giá sản phẩm thì đọc rõ mã chốt đơn, giá ưu đãi và mời khách để lại thông tin chốt đơn ngay.`,
         false
       );
     }
@@ -646,12 +641,12 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
     };
   }, [isLive, mcVisionEnabled, hostStream]);
 
-  // ─── BỘ MÁY TỰ ĐỘNG 100% (AUTO-PILOT): TỰ TRẢ LỜI BÌNH LUẬN + TỰ CHỐNG CHẾT SÓNG ───
+  // ─── TỰ ĐỘNG ĐỌC BÌNH LUẬN KHÁN GIẢ (KHÔNG tự dẫn chen ngang khi 2 người đang đối thoại!) ───
   useEffect(() => {
     if (!isLive || !config.autoPilotEnabled) return;
     const timer = window.setInterval(() => {
       if (!geminiRef.current?.connected || isSpeakingRef.current) return;
-      // Không bao giờ để Auto-Pilot chen ngang khi Host đang nói hoặc mới dừng lấy hơi (< 6 giây)!
+      // Không bao giờ chen ngang khi Host đang nói hoặc vừa dừng lấy hơi (< 6 giây)!
       if (Date.now() - lastHostSpeechTsRef.current < 6000) return;
       const idleMs = Date.now() - lastSpokenEndRef.current;
       if (idleMs < 1800) return;
@@ -660,34 +655,10 @@ ${c.knowledgeText ? `KIẾN THỨC BỔ SUNG CỦA CHƯƠNG TRÌNH:\n${c.knowled
       if (nextComment) {
         lastSpokenEndRef.current = Date.now();
         cueComment(nextComment);
-        return;
-      }
-
-      // Khi vắng bình luận quá autoFillerSeconds → tự dẫn tiếp để không bao giờ chết sóng!
-      const fillerThreshold = Math.max(8, configRef.current.autoFillerSeconds) * 1000;
-      if (idleMs >= fillerThreshold) {
-        lastSpokenEndRef.current = Date.now();
-        const c = configRef.current;
-        if (c.mode === 'sales' && c.products.length > 0) {
-          const idx = fillerIndexRef.current % c.products.length;
-          const p = c.products[idx];
-          fillerIndexRef.current += 1;
-          spotlightProduct({ ...p, code: p.code || `SP${idx + 1}` });
-        } else if ((c.mode === 'news' || c.mode === 'reportage') && c.segments.length > 0) {
-          const s = c.segments[fillerIndexRef.current % c.segments.length];
-          fillerIndexRef.current += 1;
-          playSegment(s);
-        } else {
-          setActiveComment(null);
-          geminiRef.current.sendPrompt(
-            'Hiện chưa có bình luận mới. Hãy kể ngắn gọn 1 chia sẻ thú vị liên quan chủ đề chương trình và mời khán giả để lại câu hỏi tương tác ngay nhé.',
-            false
-          );
-        }
       }
     }, 1000);
     return () => window.clearInterval(timer);
-  }, [isLive, config.autoPilotEnabled, cueComment, playSegment, spotlightProduct]);
+  }, [isLive, config.autoPilotEnabled, cueComment]);
 
   useEffect(() => {
     return () => {

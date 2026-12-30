@@ -47,8 +47,8 @@ export const DEFAULT_STUDIO_CONFIG: StudioConfig = {
   showMcPanel: true,
   autoPilotEnabled: true,
   autoFillerSeconds: 22,
-  maxReplySentences: 3,
-  voiceReplyMode: 'speaker_safe',
+  maxReplySentences: 2,
+  voiceReplyMode: 'instant',
   audienceRoom: 'main',
 
   mcName: 'MC Minh Anh AI',

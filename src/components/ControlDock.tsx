@@ -691,30 +691,6 @@ export const ControlDock: React.FC<ControlDockProps> = React.memo(({
               <label className="field-label">Dòng chữ chạy chân màn hình (Ticker)</label>
               <textarea className="studio-textarea" rows={2} value={config.tickerText} onChange={(e) => onChange({ tickerText: e.target.value })} />
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-              <div>
-                <label className="field-label">Tự dẫn khi vắng khách (giây)</label>
-                <input
-                  type="number"
-                  min={8}
-                  max={180}
-                  className="studio-input"
-                  value={config.autoFillerSeconds}
-                  onChange={(e) => onChange({ autoFillerSeconds: Number(e.target.value) || 22 })}
-                />
-              </div>
-              <div>
-                <label className="field-label">Số câu trả lời tối đa/lượt</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={6}
-                  className="studio-input"
-                  value={config.maxReplySentences}
-                  onChange={(e) => onChange({ maxReplySentences: Number(e.target.value) || 3 })}
-                />
-              </div>
-            </div>
             <div>
               <label className="field-label">Kiến thức / Kịch bản chung nạp thêm cho MC</label>
               <textarea

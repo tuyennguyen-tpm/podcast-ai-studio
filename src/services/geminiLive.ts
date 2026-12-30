@@ -217,6 +217,23 @@ export class StudioGeminiLiveClient {
 
     this.callbacks.onStateChange?.('connecting', 'Đang kết nối phòng thu AI Live...');
 
+    // Xin quyền Micro & mở AudioContext ngay trong cử chỉ bấm (quan trọng cho cả iPhone Safari và Windows PC!)
+    if (options.useHostMic) {
+      try {
+        this.mediaStream = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+          video: false,
+        });
+        const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+        this.captureCtx = new AudioCtx();
+        if (this.captureCtx.state === 'suspended') await this.captureCtx.resume();
+      } catch (micErr: any) {
+        this.callbacks.onError?.(
+          `Micro Host chưa bật được (${micErr?.message || micErr}) — MC vẫn tự đọc bình luận khán giả bình thường.`
+        );
+      }
+    }
+
     try {
       const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
       this.playbackCtx = new AudioCtx({ sampleRate: 24000 });
@@ -346,14 +363,10 @@ export class StudioGeminiLiveClient {
         liveConfig.realtimeInputConfig = {
           activityHandling: ActivityHandling.START_OF_ACTIVITY_INTERRUPTS,
           automaticActivityDetection: {
-            startOfSpeechSensitivity: instant
-              ? StartSensitivity.START_SENSITIVITY_HIGH
-              : StartSensitivity.START_SENSITIVITY_LOW,
-            endOfSpeechSensitivity: instant
-              ? EndSensitivity.END_SENSITIVITY_HIGH
-              : EndSensitivity.END_SENSITIVITY_LOW,
-            prefixPaddingMs: instant ? 180 : 240,
-            silenceDurationMs: instant ? 520 : 720,
+            startOfSpeechSensitivity: StartSensitivity.START_SENSITIVITY_HIGH,
+            endOfSpeechSensitivity: EndSensitivity.END_SENSITIVITY_HIGH,
+            prefixPaddingMs: instant ? 120 : 180,
+            silenceDurationMs: instant ? 300 : 480,
           },
         };
       }
@@ -440,12 +453,16 @@ export class StudioGeminiLiveClient {
   }
 
   private async startMicCapture(): Promise<void> {
-    this.mediaStream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
-      video: false,
-    });
-    const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
-    this.captureCtx = new AudioCtx({ sampleRate: 16000 });
+    if (!this.mediaStream) {
+      this.mediaStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+        video: false,
+      });
+    }
+    if (!this.captureCtx) {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      this.captureCtx = new AudioCtx();
+    }
     if (this.captureCtx.state === 'suspended') await this.captureCtx.resume();
     this.sourceNode = this.captureCtx.createMediaStreamSource(this.mediaStream);
     const inputRate = this.captureCtx.sampleRate;
@@ -476,7 +493,7 @@ export class StudioGeminiLiveClient {
       try {
         const code = `
           class CapturePcm extends AudioWorkletProcessor {
-            constructor() { super(); this.buf = new Float32Array(2048); this.off = 0; }
+            constructor() { super(); this.buf = new Float32Array(1024); this.off = 0; }
             process(inputs) {
               const ch = inputs[0]?.[0];
               if (!ch) return true;
@@ -615,9 +632,8 @@ export class StudioGeminiLiveClient {
       window.clearTimeout(this.speakingEndTimer);
       this.speakingEndTimer = null;
     }
-    // Bộ đệm chống giật (Jitter Buffer) chuẩn truyền hình qua Internet Việt Nam ↔ Quốc tế:
-    // 180ms đầu câu + 120ms phục hồi giữa câu để triệt tiêu hẳn tiếng nấc / giật cục
-    const leadIn = this.isSpeaking ? 0.12 : 0.18;
+    // Giảm đệm đầu câu xuống 60ms (40ms giữa câu) để AI đáp tức thì như người thật
+    const leadIn = this.isSpeaking ? 0.04 : 0.06;
     const startTime = this.nextPlayTime > now + 0.01 ? this.nextPlayTime : now + leadIn;
     this.nextPlayTime = startTime + buf.duration;
     this.activeSources.add(src);
