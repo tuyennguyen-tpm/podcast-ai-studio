@@ -53,7 +53,6 @@ function StudioHostApp() {
   isSpeakingRef.current = isSpeaking;
 
   const [micMuted, setMicMuted] = useState(false);
-  const [mcVisionEnabled, setMcVisionEnabled] = useState(false);
   const [cleanMode, setCleanMode] = useState(false);
   const [liveSubtitle, setLiveSubtitle] = useState('');
   const [hostSubtitle, setHostSubtitle] = useState('');
@@ -63,6 +62,9 @@ function StudioHostApp() {
   const [simliStatus, setSimliStatus] = useState('');
 
   const [hostStream, setHostStream] = useState<MediaStream | null>(null);
+  const hostStreamRef = useRef<MediaStream | null>(null);
+  hostStreamRef.current = hostStream;
+  const visionVideoRef = useRef<HTMLVideoElement | null>(null);
   const [comments, setComments] = useState<AudienceComment[]>([]);
   const commentsRef = useRef<AudienceComment[]>([]);
   commentsRef.current = comments;
@@ -166,20 +168,40 @@ ${c.mode === 'sales' ? '- Ở chế độ bán hàng: CHỈ báo đúng giá & k
 ${extraBlocks.join('\n\n')}`;
   }, []);
 
+  // Đảm bảo mở Camera Host (tự động dùng chung khi lên sóng để MC AI nhìn thấy ngay)
+  const ensureHostCamera = useCallback(async (silent = false): Promise<MediaStream | null> => {
+    if (hostStreamRef.current) return hostStreamRef.current;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false,
+      });
+      hostStreamRef.current = stream;
+      setHostStream(stream);
+      return stream;
+    } catch (err: any) {
+      if (!silent) setErrorBanner(`Không mở được Camera Host: ${err?.message || err}`);
+      return null;
+    }
+  }, []);
+
+  // Tự động mở Camera ngay khi mở ứng dụng để MC nhìn thấy ngay khi lên sóng
+  useEffect(() => {
+    if (configRef.current.showHostCamera !== false) {
+      void ensureHostCamera(true);
+    }
+  }, [ensureHostCamera]);
+
   // Bật / Tắt Camera của Host
   const toggleHostCamera = useCallback(async () => {
-    if (hostStream) {
-      hostStream.getTracks().forEach((t) => { try { t.stop(); } catch {} });
+    if (hostStreamRef.current) {
+      hostStreamRef.current.getTracks().forEach((t) => { try { t.stop(); } catch {} });
+      hostStreamRef.current = null;
       setHostStream(null);
       return;
     }
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-      setHostStream(stream);
-    } catch (err: any) {
-      setErrorBanner(`Không mở được Camera Host: ${err?.message || err}`);
-    }
-  }, [hostStream]);
+    await ensureHostCamera(false);
+  }, [ensureHostCamera]);
 
   // Gửi lệnh cho MC trả lời 1 bình luận khán giả (tự động ghim đúng ảnh sản phẩm nếu khách nhắc mã SP1/SP2/SP3 hoặc tên SP!)
   const cueComment = useCallback((comment: AudienceComment) => {
@@ -289,6 +311,11 @@ ${extraBlocks.join('\n\n')}`;
     setErrorBanner('');
     setIsConnecting(true);
     const c = configRef.current;
+
+    // 0. Tự động mở Camera Host nếu chưa mở để MC AI nhìn thấy ngay khi lên sóng
+    if (!hostStreamRef.current) {
+      void ensureHostCamera(true);
+    }
 
     // 1. Khởi động Simli HD SONG SONG ngay lập tức (chỉ khi đang bật khung MC AI — tắt khung sẽ tiết kiệm phút Simli!)
     const showMc = c.showMcPanel !== false;
@@ -434,7 +461,7 @@ ${extraBlocks.join('\n\n')}`;
     } finally {
       setIsConnecting(false);
     }
-  }, [buildSystemPrompt, serverStatus.hasSimli]);
+  }, [buildSystemPrompt, ensureHostCamera, serverStatus.hasSimli]);
 
   // ─── KẾT NỐI ĐỌC BÌNH LUẬN TỰ ĐỘNG (YouTube + Facebook + TikTok Bridge + Web Audience) ───
   useEffect(() => {
@@ -603,43 +630,44 @@ ${extraBlocks.join('\n\n')}`;
     };
   }, [config.tiktokEnabled, config.tiktokBridgeUrl, ingestComments]);
 
-  // ─── GỬI KHUNG HÌNH CAMERA CHO MC AI NHÌN THỜI GIAN THỰC (~1.5 giây/ảnh JPEG 512px siêu nhẹ) ───
+  // ─── TỰ ĐỘNG GỬI KHUNG HÌNH CAMERA CHO MC AI NHÌN THỜI GIAN THỰC (1 giây/ảnh nhẹ khi đang lên sóng) ───
   useEffect(() => {
-    if (!isLive || !mcVisionEnabled || !hostStream) return;
-    const video = document.createElement('video');
-    video.muted = true;
-    video.playsInline = true;
-    video.srcObject = hostStream;
-    void video.play().catch(() => {});
+    const vid = visionVideoRef.current;
+    if (vid) {
+      vid.srcObject = hostStream;
+      if (hostStream) void vid.play().catch(() => {});
+    }
+    if (!isLive || !hostStream) return;
+
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
 
     const sendOneFrame = () => {
-      if (!geminiRef.current?.connected || !ctx || video.readyState < 2 || !video.videoWidth) return;
-      const maxW = 512;
-      const scale = Math.min(1, maxW / video.videoWidth);
-      const w = Math.max(160, Math.round(video.videoWidth * scale));
-      const h = Math.max(90, Math.round(video.videoHeight * scale));
+      const v = visionVideoRef.current;
+      if (!geminiRef.current?.connected || !ctx || !v || v.readyState < 2 || !v.videoWidth) return;
+      const maxW = 640;
+      const scale = Math.min(1, maxW / v.videoWidth);
+      const w = Math.max(160, Math.round(v.videoWidth * scale));
+      const h = Math.max(90, Math.round(v.videoHeight * scale));
       if (canvas.width !== w || canvas.height !== h) {
         canvas.width = w;
         canvas.height = h;
       }
-      ctx.drawImage(video, 0, 0, w, h);
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.62);
+      ctx.drawImage(v, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
       const base64 = dataUrl.split(',')[1];
       if (base64) {
         geminiRef.current.sendVideoFrame(base64);
       }
     };
 
-    const startTimer = window.setTimeout(sendOneFrame, 450);
-    const id = window.setInterval(sendOneFrame, 1500);
+    const startTimer = window.setTimeout(sendOneFrame, 350);
+    const id = window.setInterval(sendOneFrame, 1000);
     return () => {
       window.clearTimeout(startTimer);
       window.clearInterval(id);
-      video.srcObject = null;
     };
-  }, [isLive, mcVisionEnabled, hostStream]);
+  }, [isLive, hostStream]);
 
   // ─── TỰ ĐỘNG ĐỌC BÌNH LUẬN KHÁN GIẢ (KHÔNG tự dẫn chen ngang khi 2 người đang đối thoại!) ───
   useEffect(() => {
@@ -670,6 +698,13 @@ ${extraBlocks.join('\n\n')}`;
 
   return (
     <div className={`studio-shell ${cleanMode ? 'clean-mode' : ''}`}>
+      <video
+        ref={visionVideoRef}
+        autoPlay
+        muted
+        playsInline
+        style={{ position: 'fixed', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }}
+      />
       <div className="stage-wrap">
         {/* Thanh công cụ phía trên sân khấu */}
         {!cleanMode && (
@@ -729,22 +764,6 @@ ${extraBlocks.join('\n\n')}`;
                 type="button"
                 className="studio-btn"
                 onClick={() => {
-                  const next = !mcVisionEnabled;
-                  setMcVisionEnabled(next);
-                  if (next && !hostStream) {
-                    void toggleHostCamera();
-                  }
-                }}
-                style={mcVisionEnabled ? { borderColor: '#10b981', background: 'rgba(16,185,129,0.2)' } : undefined}
-                title="Bật để MC AI nhìn thấy sản phẩm và mọi thứ trước Camera Host theo thời gian thực (1.5s/ảnh nhẹ, không gây giật)"
-              >
-                {mcVisionEnabled ? '👁️ MC nhìn Cam: BẬT' : '👁️ MC nhìn Cam: TẮT'}
-              </button>
-
-              <button
-                type="button"
-                className="studio-btn"
-                onClick={() => {
                   const next = (config.voiceReplyMode || 'instant') === 'instant' ? 'speaker_safe' : 'instant';
                   updateConfig({ voiceReplyMode: next });
                 }}
@@ -792,7 +811,7 @@ ${extraBlocks.join('\n\n')}`;
           activeComment={activeComment}
           activeProduct={activeProduct}
           activeSegment={activeSegment}
-          mcVisionEnabled={mcVisionEnabled}
+          mcVisionEnabled={Boolean(hostStream)}
           simliConnected={simliConnected}
           simliStatus={simliStatus}
           hostStream={hostStream}
